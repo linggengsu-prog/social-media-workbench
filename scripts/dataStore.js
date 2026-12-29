@@ -41,9 +41,14 @@
     savedAnchor = safeJsonParse(localStorage.getItem(LOCKED_ANCHOR_KEY), null);
   } catch (e) {}
 
+  var initialHotspots = clone(initialSamples.hotspots || []).map(function (h) {
+    return Object.assign({ origin: "demo" }, h);
+  });
+
   var state = {
     works: clone(initialSamples.works || []),
-    hotspots: clone(initialSamples.hotspots || []),
+    hotspots: initialHotspots,
+    lastHotspotImport: null,
     dirtyRows: [],
     importStats: {
       totalRows: (initialSamples.works || []).length,
@@ -121,18 +126,37 @@
     return state.works.filter(function (w) { return w.platform === pf; });
   }
 
+  function normalizeHotspotLevel(val) {
+    var s = String(val || "").trim();
+    if (s === "飙升" || s === "新晋" || s === "持续") return s;
+    return "新晋";
+  }
+
+  function normalizeHotspotTags(raw, fallbackArr) {
+    if (Array.isArray(raw)) {
+      var cleaned = raw.map(function (t) { return String(t || "").trim().replace(/^#/, ""); }).filter(Boolean);
+      return cleaned.length ? cleaned.slice(0, 6) : fallbackArr;
+    }
+    if (typeof raw === "string" && raw.trim()) {
+      var parts = raw.split(/[,，、;；\s]+/).map(function (t) { return t.trim().replace(/^#/, ""); }).filter(Boolean);
+      return parts.length ? parts.slice(0, 6) : fallbackArr;
+    }
+    return fallbackArr;
+  }
+
   function addHotspot(item) {
-    if (!item || !item.title) return null;
+    if (!item || !String(item.title || "").trim()) return null;
     var hs = {
-      id: item.id || ("HS-U-" + Date.now().toString(36).toUpperCase()),
-      platform: item.platform || "douyin",
-      level: item.level || "新晋",
-      heatScore: Math.max(1, Math.min(100, Number(item.heatScore) || 82)),
+      id: item.id || ("HS-U-" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 100)),
+      platform: normalizePlatformId(item.platform || "douyin"),
+      level: normalizeHotspotLevel(item.level),
+      heatScore: Math.max(1, Math.min(100, Math.round(Number(item.heatScore) || 82))),
       title: String(item.title).trim(),
-      lifecycle: item.lifecycle || "爬坡期",
-      niche: item.niche || "综合",
-      angleHint: item.angleHint || "建议先做强画面对比或 3 条干货清单快速测试前 3 秒留存",
-      tags: Array.isArray(item.tags) && item.tags.length ? item.tags : ["今日速记"]
+      lifecycle: String(item.lifecycle || "爬坡期").trim() || "爬坡期",
+      niche: String(item.niche || "综合").trim() || "综合",
+      angleHint: String(item.angleHint || "").trim() || "建议先做强画面对比或 3 条干货清单快速测试前 3 秒留存",
+      tags: normalizeHotspotTags(item.tags, ["今日速记"]),
+      origin: item.origin || "manual"
     };
     state.hotspots.unshift(hs);
     state.snapshotTime = formatNow() + "（含手动速记）";
@@ -140,33 +164,104 @@
     return hs;
   }
 
-  function importHotspots(list, label) {
-    if (!Array.isArray(list) || !list.length) return 0;
+  function importHotspots(list, label, originTag) {
+    if (!Array.isArray(list) || !list.length) {
+      state.lastHotspotImport = { added: 0, duplicated: 0, skipped: 0, label: label || "空列表", time: formatNow() };
+      return 0;
+    }
     var added = 0;
+    var duplicated = 0;
+    var skipped = 0;
     var existingTitles = {};
-    state.hotspots.forEach(function (h) { existingTitles[h.platform + "|" + h.title] = true; });
+    state.hotspots.forEach(function (h) { existingTitles[h.platform + "|" + String(h.title || "").trim()] = true; });
     list.forEach(function (raw) {
-      if (!raw || !raw.title) return;
+      if (!raw || !String(raw.title || "").trim()) {
+        skipped++;
+        return;
+      }
       var pf = normalizePlatformId(raw.platform);
-      var key = pf + "|" + String(raw.title).trim();
-      if (existingTitles[key]) return;
+      var cleanTitle = String(raw.title).trim();
+      var key = pf + "|" + cleanTitle;
+      if (existingTitles[key]) {
+        duplicated++;
+        return;
+      }
       existingTitles[key] = true;
       state.hotspots.unshift({
         id: raw.id || ("HS-J-" + (Date.now() + added).toString(36).toUpperCase()),
         platform: pf,
-        level: raw.level || "新晋",
-        heatScore: Math.max(1, Math.min(100, Number(raw.heatScore) || 80)),
-        title: String(raw.title).trim(),
-        lifecycle: raw.lifecycle || "爬坡期",
-        niche: raw.niche || "综合",
-        angleHint: raw.angleHint || "导入热点，建议结合账号历史高完播结构改写切入",
-        tags: Array.isArray(raw.tags) ? raw.tags : ["JSON导入"]
+        level: normalizeHotspotLevel(raw.level),
+        heatScore: Math.max(1, Math.min(100, Math.round(Number(raw.heatScore) || 80))),
+        title: cleanTitle,
+        lifecycle: String(raw.lifecycle || "爬坡期").trim() || "爬坡期",
+        niche: String(raw.niche || "综合").trim() || "综合",
+        angleHint: String(raw.angleHint || "").trim() || "导入热点，建议结合账号历史高完播结构改写切入",
+        tags: normalizeHotspotTags(raw.tags, ["JSON导入"]),
+        origin: originTag || "json"
       });
       added++;
     });
+    state.lastHotspotImport = {
+      added: added,
+      duplicated: duplicated,
+      skipped: skipped,
+      label: label || "已导入 hotspots.json",
+      time: formatNow()
+    };
     state.snapshotTime = formatNow() + "（" + (label || "已导入 hotspots.json") + "）";
     emit("hotspots");
     return added;
+  }
+
+  function removeHotspot(hotspotId) {
+    if (!hotspotId) return false;
+    var prevLen = state.hotspots.length;
+    state.hotspots = state.hotspots.filter(function (h) { return h.id !== hotspotId; });
+    if (state.hotspots.length === prevLen) return false;
+    if (state.m5Draft.selectedHotspotId === hotspotId) {
+      state.m5Draft.selectedHotspotId = state.hotspots[0] ? state.hotspots[0].id : null;
+    }
+    emit("hotspots");
+    return true;
+  }
+
+  function resetHotspotsToDemo() {
+    var smp = global.SMW_SAMPLES || { hotspots: [] };
+    state.hotspots = clone(smp.hotspots || []).map(function (h) {
+      return Object.assign({ origin: "demo" }, h);
+    });
+    state.lastHotspotImport = null;
+    state.snapshotTime = smp.snapshotTime || formatNow();
+    if (!state.hotspots.some(function (h) { return h.id === state.m5Draft.selectedHotspotId; })) {
+      state.m5Draft.selectedHotspotId = state.hotspots[0] ? state.hotspots[0].id : null;
+    }
+    emit("hotspots");
+  }
+
+  function getLastHotspotImport() {
+    return state.lastHotspotImport ? clone(state.lastHotspotImport) : null;
+  }
+
+  function exportHotspotsPayload() {
+    return {
+      schemaVersion: "2.0",
+      exportedAt: formatNow(),
+      source: state.snapshotTime || "脱敏示例",
+      total: state.hotspots.length,
+      hotspots: state.hotspots.map(function (h) {
+        return {
+          id: h.id,
+          platform: h.platform,
+          level: h.level,
+          heatScore: h.heatScore,
+          title: h.title,
+          lifecycle: h.lifecycle,
+          niche: h.niche,
+          angleHint: h.angleHint,
+          tags: Array.isArray(h.tags) ? h.tags.slice() : []
+        };
+      })
+    };
   }
 
   function normalizePlatformId(val) {
@@ -330,6 +425,10 @@
     getFilteredWorks: getFilteredWorks,
     addHotspot: addHotspot,
     importHotspots: importHotspots,
+    removeHotspot: removeHotspot,
+    resetHotspotsToDemo: resetHotspotsToDemo,
+    getLastHotspotImport: getLastHotspotImport,
+    exportHotspotsPayload: exportHotspotsPayload,
     commitImportedWorks: commitImportedWorks,
     resetToDemo: resetToDemo,
     fixDirtyRow: fixDirtyRow,

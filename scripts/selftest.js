@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-20（20 项确定性断言）。
+   当前基线：T-01 ~ T-23（23 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -366,6 +366,96 @@
             Boolean(hero && bg && clouds && ov === "visible"),
             "Hero 外框 overflow:visible 保留破框斜胶带，内层 .m0-hero-bg 独立圆角裁剪并包含云朵嵌入层。",
             "Hero 结构异常：hasBg=" + Boolean(bg) + ", hasClouds=" + Boolean(clouds) + ", overflow=" + ov
+          );
+        }
+      },
+      {
+        id: "T-21",
+        name: "M1 热点 JSON 解析（含 BOM 剥离）、平台归一化、热度钳制与去重",
+        run: function () {
+          var slot = global.SMW_HOTSPOT_API_SLOT;
+          if (!slot || typeof slot.parseHotspotsText !== "function") {
+            return assert(false, "", "SMW_HOTSPOT_API_SLOT.parseHotspotsText 未定义");
+          }
+          var arrFromBom = slot.parseHotspotsText('\uFEFF{"hotspots":[{"platform":"小红书","title":"T21测试热点","heatScore":180,"level":"未知"}]}');
+          var arrFromList = slot.parseHotspotsText('[{"platform":"b站","title":"T21数组热点","heatScore":-10}]');
+          var prevHotspots = Store.getState().hotspots.slice();
+          var prevSnap = Store.getState().snapshotTime;
+          var prevImport = Store.getLastHotspotImport();
+          var added1 = Store.importHotspots(arrFromBom.concat(arrFromList), "T21测试", "json");
+          var added2 = Store.importHotspots(arrFromBom, "T21重复", "json");
+          var dupStat = Store.getLastHotspotImport();
+          var item1 = Store.getState().hotspots.find(function (h) { return h.title === "T21测试热点"; });
+          var item2 = Store.getState().hotspots.find(function (h) { return h.title === "T21数组热点"; });
+          // 还原状态
+          Store.getState().hotspots = prevHotspots;
+          Store.getState().snapshotTime = prevSnap;
+          Store.getState().lastHotspotImport = prevImport;
+
+          var ok = added1 === 2 && added2 === 0 && dupStat && dupStat.duplicated === 1 &&
+            item1 && item1.platform === "xiaohongshu" && item1.heatScore === 100 && item1.level === "新晋" &&
+            item2 && item2.platform === "bilibili" && item2.heatScore === 1;
+          return assert(
+            ok,
+            "BOM 剥离、数组/对象双格式、平台别名归一化、热度 1-100 钳制与重复去重全部通过。",
+            "解析/去重异常：added1=" + added1 + ", added2=" + added2 + ", dup=" + (dupStat && dupStat.duplicated)
+          );
+        }
+      },
+      {
+        id: "T-22",
+        name: "M1 速记上墙、按 ID 删除、传送 M5 与快照槽位契约",
+        run: function () {
+          var slot = global.SMW_HOTSPOT_API_SLOT;
+          var prevHotspots = Store.getState().hotspots.slice();
+          var prevSnap = Store.getState().snapshotTime;
+          var prevSel = Store.getState().m5Draft.selectedHotspotId;
+          var prevSrc = Store.getState().m5Draft.sourceType;
+
+          var created = Store.addHotspot({ platform: "douyin", title: "T22速记测试", heatScore: 88, level: "飙升" });
+          Store.sendHotspotToM5(created.id);
+          var sentOk = Store.getState().m5Draft.selectedHotspotId === created.id && Store.getState().m5Draft.sourceType === "hotspot";
+          var removed = Store.removeHotspot(created.id);
+          var fallbackOk = Store.getState().m5Draft.selectedHotspotId !== created.id;
+
+          // 还原状态
+          Store.getState().hotspots = prevHotspots;
+          Store.getState().snapshotTime = prevSnap;
+          Store.getState().m5Draft.selectedHotspotId = prevSel;
+          Store.getState().m5Draft.sourceType = prevSrc;
+
+          var slotOk = Boolean(slot && slot.endpoint === "data/hotspots.json" && typeof slot.fetchSnapshot === "function" && typeof slot.buildTemplateJson === "function");
+          return assert(
+            Boolean(created && sentOk && removed && fallbackOk && slotOk),
+            "速记上墙、传送 M5、按 ID 删除自动回退预选与 SMW_HOTSPOT_API_SLOT 契约校验通过。",
+            "状态联动异常：sentOk=" + sentOk + ", removed=" + removed + ", fallbackOk=" + fallbackOk + ", slotOk=" + slotOk
+          );
+        }
+      },
+      {
+        id: "T-23",
+        name: "M1 v3.0 精修视图结构、搜索框与隐藏文件输入框校验",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var m1El = document.getElementById("view-m1");
+          var m1Def = global.SMW_Modules.list().find(function (m) { return m.id === "m1"; });
+          if (m1Def && m1El) m1Def.onEnter(m1El);
+
+          var hasHero = Boolean(m1El && m1El.querySelector(".m1-hero"));
+          var hasKpi = Boolean(m1El && m1El.querySelector(".kpi-strip"));
+          var hasSearch = Boolean(m1El && m1El.querySelector("#m1SearchInput"));
+          var hasForm = Boolean(m1El && m1El.querySelector("#m1QuickAddForm"));
+          var cardCount = m1El ? m1El.querySelectorAll(".hotspot-card").length : 0;
+          var fileInp = m1El ? m1El.querySelector("#m1HotspotFileInput") : null;
+          var fileHidden = Boolean(fileInp && global.getComputedStyle(fileInp).display === "none");
+
+          if (prevId && prevId !== "m1") {
+            global.SMW_Modules.switchTo(prevId);
+          }
+          return assert(
+            hasHero && hasKpi && hasSearch && hasForm && cardCount >= 1 && fileHidden,
+            "M1 视图含手账头卡、四格指标带、无失焦搜索框、速记表单、" + cardCount + " 张热点卡且文件输入框安全隐藏。",
+            "M1 结构异常：hero=" + hasHero + ", kpi=" + hasKpi + ", search=" + hasSearch + ", form=" + hasForm + ", cards=" + cardCount + ", fileHidden=" + fileHidden
           );
         }
       }

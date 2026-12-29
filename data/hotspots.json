@@ -1,0 +1,161 @@
+{
+  "schemaVersion": "2.0",
+  "source": "脱敏公开热点快照示例（预留 GitHub Actions 定时更新）",
+  "updatedAt": "2026-12-29 15:30",
+  "hotspots": [
+    {
+      "id": "HS-SNAP-001",
+      "platform": "douyin",
+      "level": "飙升",
+      "heatScore": 92,
+      "title": "年底桌面工位极简整理 30 秒前后对比",
+      "lifecycle": "爆发期",
+      "niche": "居家好物",
+      "angleHint": "前 2 秒直接放「乱糟糟工位 vs 清爽桌面」对比画面，中段拆 3 件低成本收纳好物",
+      "tags": ["桌面整理", "前后对比", "工位好物"]
+    },
+    {
+      "id": "HS-SNAP-002",
+      "platform": "xiaohongshu",
+      "level": "新晋",
+      "heatScore": 89,
+      "title": "2027 新年手账月历配色卡片免费模板",
+      "lifecycle": "爬坡期",
+      "niche": "手工手账",
+      "angleHint": "给 3 套奶油暖调色号 + 可直接打印的月历排版图，结尾引导收藏备用",
+      "tags": ["新年手账", "配色公式", "干货清单"]
+    },
+    {
+      "id": "HS-001",
+      "platform": "douyin",
+      "level": "飙升",
+      "heatScore": 96,
+      "title": "年底复盘汇报怎么不写流水账？「三列对比法」刷屏",
+      "lifecycle": "爆发期",
+      "niche": "职场效率",
+      "angleHint": "切入「反转+干货清单」：先吐槽假大空年终总结，再上 3 列对比实拍",
+      "tags": ["职场提效", "汇报思路", "干货清单"]
+    },
+    {
+      "id": "HS-002",
+      "platform": "douyin",
+      "level": "飙升",
+      "heatScore": 93,
+      "title": "AI 提示词「先给反例再提要求」实测效果差距讨论",
+      "lifecycle": "爆发期",
+      "niche": "职场效率",
+      "angleHint": "用左右分屏强画面对比，直接看同一段任务的改写前后",
+      "tags": ["AI办公", "职场提效", "前后对比"]
+    },
+    {
+      "id": "HS-003",
+      "platform": "xiaohongshu",
+      "level": "飙升",
+      "heatScore": 91,
+      "title": "昭和暖漫风手账周计划模板兴起，打卡盖章氛围拉满",
+      "lifecycle": "爬坡期",
+      "niche": "手工手账",
+      "angleHint": "分享奶油纸底配色参数 + 一张可直接打印的周计划排版图",
+      "tags": ["手账排版", "周计划", "配色公式"]
+    },
+    {
+      "id": "HS-004",
+      "platform": "bilibili",
+      "level": "新晋",
+      "heatScore": 88,
+      "title": "百元桌面改造挑战：不换大件怎么靠理线和小灯提质感",
+      "lifecycle": "爬坡期",
+      "niche": "数码外设",
+      "angleHint": "按预算清单分档拆解，强调前后对比与避坑细节",
+      "tags": ["桌面改造", "学生党", "数码测评"]
+    },
+    {
+      "id": "HS-005",
+      "platform": "douyin",
+      "level": "新晋",
+      "heatScore": 86,
+      "title": "租房党冬季衣柜扩容术，植绒衣架与分格盒真香实测",
+      "lifecycle": "爆发期",
+      "niche": "居家好物",
+      "angleHint": "18–22 秒快节奏实拍对比，前 2 秒直接给塞满 vs 清爽画面",
+      "tags": ["好物清单", "居家收纳", "前后对比"]
+    },
+    {
+      "id": "HS-006",
+      "platform": "weibo",
+      "level": "持续",
+      "heatScore": 84,
+      "title": "手机/电脑快充线选购避坑图谱热传，识别协议很重要",
+      "lifecycle": "长尾期",
+      "niche": "数码外设",
+      "angleHint": "做成一图速查长图 + 3 句话口诀，引导转发提醒朋友",
+      "tags": ["数码科普", "避坑指南", "科技尝鲜"]
+    },
+    {
+      "id": "HS-007",
+      "platform": "xiaohongshu",
+      "level": "新晋",
+      "heatScore": 82,
+      "title": "零基础用粗描边画可爱 Q 版周记小贴纸教程",
+      "lifecycle": "爬坡期",
+      "niche": "手工手账",
+      "angleHint": "拆解 3 步笔画公式：粗轮廓 + 扁圆比例 + 暖色小高光",
+      "tags": ["简笔画", "漫画风", "治愈日常"]
+    },
+    {
+      "id": "HS-008",
+      "platform": "douyin",
+      "level": "持续",
+      "heatScore": 80,
+      "title": "工位午休装备避雷帖：别买看起来软但越睡越累的款",
+      "lifecycle": "长尾期",
+      "niche": "居家好物",
+      "angleHint": "故事吐槽切入，列出 2 个判断支撑度的简单动作",
+      "tags": ["工位好物", "好物清单", "避坑指南"]
+    },
+    {
+      "id": "HS-009",
+      "platform": "bilibili",
+      "level": "持续",
+      "heatScore": 79,
+      "title": "老电脑提速体检清单：清灰、自启项与缓存排查顺序",
+      "lifecycle": "长尾期",
+      "niche": "数码外设",
+      "angleHint": "按零成本到低成本排序，减少新手拆机焦虑",
+      "tags": ["省钱攻略", "数码测评", "工具清单"]
+    },
+    {
+      "id": "HS-010",
+      "platform": "weibo",
+      "level": "新晋",
+      "heatScore": 77,
+      "title": "打工人「下班前 10 分钟收尾仪式」话题持续升温",
+      "lifecycle": "爬坡期",
+      "niche": "职场效率",
+      "angleHint": "结合情绪共鸣与 3 条轻量化交接动作，提升转发率",
+      "tags": ["职场提效", "情绪共鸣", "文件管理"]
+    },
+    {
+      "id": "HS-011",
+      "platform": "douyin",
+      "level": "持续",
+      "heatScore": 74,
+      "title": "手机拍桌面俯拍总反光？两张白纸就地补光技巧",
+      "lifecycle": "长尾期",
+      "niche": "摄影入门",
+      "angleHint": "现场对比有白纸 vs 无白纸效果，适合新手 30 秒看完",
+      "tags": ["拍摄技巧", "新手试水", "前后对比"]
+    },
+    {
+      "id": "HS-012",
+      "platform": "xiaohongshu",
+      "level": "持续",
+      "heatScore": 71,
+      "title": "开源免费小工具周榜：轻量离线、不弹广告才是王道",
+      "lifecycle": "长尾期",
+      "niche": "科技尝鲜",
+      "angleHint": "清单卡片式呈现，每款只讲 1 个最痛的使用场景",
+      "tags": ["工具清单", "科技尝鲜", "干货清单"]
+    }
+  ]
+}

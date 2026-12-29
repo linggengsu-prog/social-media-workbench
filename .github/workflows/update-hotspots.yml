@@ -1,0 +1,71 @@
+name: Validate & Update Hotspot Snapshot
+
+on:
+  workflow_dispatch:
+  # 按需开启每日定时更新（示例：每天北京时间 09:00 = UTC 01:00）
+  # schedule:
+  #   - cron: '0 1 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-sync-hotspots:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate data/hotspots.json schema (deterministic gate)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = "data/hotspots.json";
+            const raw = fs.readFileSync(path, "utf8").replace(/^\uFEFF/, "");
+            const data = JSON.parse(raw);
+            const list = Array.isArray(data) ? data : data.hotspots;
+            if (!Array.isArray(list) || list.length === 0) {
+              throw new Error("hotspots 必须是非空数组");
+            }
+            const seen = new Set();
+            for (const [idx, item] of list.entries()) {
+              for (const k of ["id", "platform", "title", "heatScore"]) {
+                if (item[k] === undefined || item[k] === null || String(item[k]).trim() === "") {
+                  throw new Error(`第 ${idx + 1} 条缺少必填字段: ${k}`);
+                }
+              }
+              const score = Number(item.heatScore);
+              if (!Number.isFinite(score) || score < 1 || score > 100) {
+                throw new Error(`第 ${idx + 1} 条 heatScore 超出 1-100: ${item.heatScore}`);
+              }
+              const key = `${String(item.platform).toLowerCase()}|${String(item.title).trim()}`;
+              if (seen.has(key)) {
+                throw new Error(`发现重复热点 (platform|title): ${key}`);
+              }
+              seen.add(key);
+            }
+            console.log(`校验通过: 共 ${list.length} 条标准热点快照记录`);
+          '
+
+      # ------------------------------------------------------------------
+      # 未来接入公开热榜 API 替换槽位：
+      # 在此处新增拉取脚本，将公开热榜归一化后写入 data/hotspots.json
+      # 严禁在前端静态文件或仓库中明文提交任何 API Key。
+      # ------------------------------------------------------------------
+
+      - name: Commit snapshot changes if updated
+        run: |
+          if [ -n "$(git status --porcelain data/hotspots.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add data/hotspots.json
+            git commit -m "chore(hotspots): auto-update validated snapshot"
+            git push
+          else
+            echo "data/hotspots.json 无变更，跳过提交。"
+          fi
