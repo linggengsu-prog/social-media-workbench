@@ -49,9 +49,9 @@
     var kpisHtml = dash.kpis.map(function (k) {
       var showF = localState.openFormulaId === k.id;
       return (
-        '<div class="kpi-tile' + (k.highlight ? " is-highlight" : "") + '" data-kpi-id="' + esc(k.id) + '" style="cursor:pointer;" title="' + esc(k.formula) + '">' +
-        '  <div class="kpi-label"><span>' + esc(k.label) + '</span><span style="font-size:11px;color:var(--ink-muted);">ⓘ</span></div>' +
-        '  <div class="kpi-value">' + esc(k.value) + '</div>' +
+        '<div class="kpi-strip-item' + (k.highlight ? " is-highlight" : "") + '" data-kpi-id="' + esc(k.id) + '" style="cursor:pointer;" title="' + esc(k.formula) + '">' +
+        '  <div class="kpi-label"><span>' + esc(k.label) + '</span>' + Chars.renderIcon("info", { size: 13 }) + '</div>' +
+        '  <div class="kpi-value"' + (k.highlight ? ' style="color:var(--blue-text);"' : '') + '>' + esc(k.value) + '</div>' +
         '  <div class="kpi-sub">' + esc(k.sub) + '</div>' +
         '  <div class="kpi-formula-box"' + (showF ? "" : " hidden") + '>公式：' + esc(k.formula) + '</div>' +
         '</div>'
@@ -77,8 +77,8 @@
     var tableRowsHtml = rows.length ? rows.map(function (w) {
       var attrTags = Store.getWorkTags(w.workId);
       var flowerHtml = attrTags.length
-        ? '<span class="tag tag-pink" title="' + esc(attrTags.join("、")) + '">🌸 ' + esc(attrTags[0]) + (attrTags.length > 1 ? " +" + (attrTags.length - 1) : "") + '</span>'
-        : '<span style="font-size:11px;color:var(--ink-muted);">点击打标</span>';
+        ? '<span class="tag tag-pink" title="' + esc(attrTags.join("、")) + '">' + esc(attrTags[0]) + (attrTags.length > 1 ? " +" + (attrTags.length - 1) : "") + '</span>'
+        : '<span style="font-size:11px;color:var(--ink-3);">点击打标</span>';
       return (
         '<tr class="is-clickable" data-open-work="' + esc(w.workId) + '">' +
         '  <td><span class="tag tag-blue">' + esc(pfLabel(w.platform)) + '</span></td>' +
@@ -98,34 +98,35 @@
       return localState.sortDir === "desc" ? "↓" : "↑";
     }
 
+    var pfTabs = global.SMW_APP && global.SMW_APP.buildPlatformTabsHtml ? global.SMW_APP.buildPlatformTabsHtml(pf, "data-m4-pf") : "";
+
     container.innerHTML =
-      '<div class="comic-card is-flat" style="margin-bottom:16px;">' +
-      '  <div class="toolbar-row" style="margin-bottom:0;">' +
-      '    <div class="toolbar-group">' +
-      '      <select id="m4TimeRange" class="select" aria-label="时间范围筛选">' +
-      '        <option value="all"' + (localState.timeRange === "all" ? " selected" : "") + '>全部时间</option>' +
-      '        <option value="7d"' + (localState.timeRange === "7d" ? " selected" : "") + '>近 7 天</option>' +
-      '        <option value="14d"' + (localState.timeRange === "14d" ? " selected" : "") + '>近 14 天</option>' +
-      '        <option value="30d"' + (localState.timeRange === "30d" ? " selected" : "") + '>近 30 天</option>' +
-      '      </select>' +
-      '      <select id="m4Duration" class="select" aria-label="时长段筛选">' +
-      '        <option value="all"' + (localState.durationBucket === "all" ? " selected" : "") + '>全部时长</option>' +
-      '        <option value="lt15"' + (localState.durationBucket === "lt15" ? " selected" : "") + '>&lt;15s 超短</option>' +
-      '        <option value="15to30"' + (localState.durationBucket === "15to30" ? " selected" : "") + '>15-30s</option>' +
-      '        <option value="30to60"' + (localState.durationBucket === "30to60" ? " selected" : "") + '>30-60s</option>' +
-      '        <option value="gt60"' + (localState.durationBucket === "gt60" ? " selected" : "") + '>&gt;60s 长内容</option>' +
-      '      </select>' +
-      '    </div>' +
-      '    <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--surface-alt);border:1.6px solid var(--ink);padding:5px 11px;border-radius:14px;max-width:100%;flex-wrap:wrap;line-height:1.35;">' +
-      '      <input id="m4OutlierToggle" type="checkbox"' + (localState.excludeOutliers ? " checked" : "") + ' style="accent-color:var(--c-doraemon);" />' +
-      '      剔除单条极端爆款再算基准线' +
-      '    </label>' +
+      '<div class="toolbar-row" style="margin-bottom:14px;">' +
+      '  <div class="toolbar-group">' +
+      pfTabs +
+      '    <select id="m4TimeRange" class="select" aria-label="时间范围筛选">' +
+      '      <option value="all"' + (localState.timeRange === "all" ? " selected" : "") + '>全部时间</option>' +
+      '      <option value="7d"' + (localState.timeRange === "7d" ? " selected" : "") + '>近 7 天</option>' +
+      '      <option value="14d"' + (localState.timeRange === "14d" ? " selected" : "") + '>近 14 天</option>' +
+      '      <option value="30d"' + (localState.timeRange === "30d" ? " selected" : "") + '>近 30 天</option>' +
+      '    </select>' +
+      '    <select id="m4Duration" class="select" aria-label="时长段筛选">' +
+      '      <option value="all"' + (localState.durationBucket === "all" ? " selected" : "") + '>全部时长</option>' +
+      '      <option value="lt15"' + (localState.durationBucket === "lt15" ? " selected" : "") + '>&lt;15s 超短</option>' +
+      '      <option value="15to30"' + (localState.durationBucket === "15to30" ? " selected" : "") + '>15-30s</option>' +
+      '      <option value="30to60"' + (localState.durationBucket === "30to60" ? " selected" : "") + '>30-60s</option>' +
+      '      <option value="gt60"' + (localState.durationBucket === "gt60" ? " selected" : "") + '>&gt;60s 长内容</option>' +
+      '    </select>' +
       '  </div>' +
+      '  <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;cursor:pointer;background:#FFFFFF;border:1.2px solid rgba(99,121,148,0.3);padding:6px 12px;border-radius:10px;max-width:100%;flex-wrap:wrap;line-height:1.35;">' +
+      '    <input id="m4OutlierToggle" type="checkbox"' + (localState.excludeOutliers ? " checked" : "") + ' style="accent-color:#2F8EE5;" />' +
+      '    剔除单条极端爆款再算基准线' +
+      '  </label>' +
       '</div>' +
 
       excludedBanner +
 
-      '<div class="grid-5" style="margin-bottom:18px;">' + kpisHtml + '</div>' +
+      '<div class="kpi-strip cols-5">' + kpisHtml + '</div>' +
 
       '<div class="grid-2" style="margin-bottom:18px;">' +
       '  <div class="comic-card is-data">' +
@@ -180,6 +181,12 @@
     Charts.renderCompareBars(container.querySelector("#m4ChartCompare"), dash.compare);
 
     // 绑定事件
+    container.querySelectorAll("[data-m4-pf]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        Store.setGlobalPlatform(btn.getAttribute("data-m4-pf"));
+      });
+    });
+
     container.querySelector("#m4TimeRange").addEventListener("change", function (e) {
       localState.timeRange = e.target.value;
       render(container);
@@ -224,8 +231,8 @@
   Modules.register({
     id: "m4",
     viewId: "view-m4",
-    topbarTitle: "M4 · 多平台复盘看板",
-    topbarSubtitle: "抖音完播深挖 · 2×2 纯本地离线图表与归因抽屉",
+    topbarTitle: "多平台复盘看板",
+    topbarSubtitle: "M4 · 抖音完播深挖 · 2×2 纯本地离线图表",
     onEnter: render
   });
 

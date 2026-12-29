@@ -1,6 +1,6 @@
 /* ==========================================================================
    多模块插拔路由注册表（scripts/moduleRegistry.js）
-   沿用项目一架构：M1 ~ M5 各自注册，主外壳按需切入并调用 onEnter()。
+   v3.0：新增默认首屏 m0（00 工作台总览），无缝兼容 m1~m5 插拔切换。
    ========================================================================== */
 
 (function (global) {
@@ -8,7 +8,7 @@
 
   var registry = {};
   var order = [];
-  var activeId = "m1";
+  var activeId = "m0";
 
   function register(def) {
     if (!def || !def.id || !def.viewId) return;
@@ -51,35 +51,18 @@
     });
 
     var titleEl = document.getElementById("topbarTitle");
-    if (titleEl && target.topbarTitle) {
-      titleEl.textContent = target.topbarTitle;
-    }
-
+    if (titleEl && target.topbarTitle) titleEl.textContent = target.topbarTitle;
     var subEl = document.getElementById("topbarSubtitle");
-    if (subEl && target.topbarSubtitle !== undefined) {
-      subEl.textContent = target.topbarSubtitle;
-    }
+    if (subEl && target.topbarSubtitle !== undefined) subEl.textContent = target.topbarSubtitle;
 
     return true;
-  }
-
-  function getActiveId() {
-    return activeId;
-  }
-
-  function getDef(id) {
-    return registry[id] || null;
-  }
-
-  function list() {
-    return order.map(function (id) { return registry[id]; });
   }
 
   global.SMW_Modules = {
     register: register,
     switchTo: switchTo,
-    getActiveId: getActiveId,
-    getDef: getDef,
-    list: list
+    getActiveId: function () { return activeId; },
+    getDef: function (id) { return registry[id] || null; },
+    list: function () { return order.map(function (id) { return registry[id]; }); }
   };
 })(window);

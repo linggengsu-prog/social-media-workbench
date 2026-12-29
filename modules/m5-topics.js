@@ -204,10 +204,10 @@
       '      </div>' +
       '      <div>' + gatesHtml + '</div>' +
       '      <div class="export-grid">' +
-      '        <button type="button" class="btn btn-sm" id="btnExpBreakdown"' + (unlocked ? "" : " disabled") + '>📄 拆解报告 .md</button>' +
-      '        <button type="button" class="btn btn-sm" id="btnExpStrategy"' + (unlocked ? "" : " disabled") + '>🧭 决策建议书 .md</button>' +
-      '        <button type="button" class="btn btn-sm btn-blue" id="btnExpScheduleCsv"' + (unlocked ? "" : " disabled") + '>📊 周排期表 .csv</button>' +
-      '        <button type="button" class="btn btn-sm btn-yellow" id="btnExpSnapshotJson"' + (unlocked ? "" : " disabled") + '>🗂 数据快照 .json</button>' +
+      '        <button type="button" class="btn btn-sm" id="btnExpBreakdown"' + (unlocked ? "" : " disabled") + '>拆解报告 .md</button>' +
+      '        <button type="button" class="btn btn-sm" id="btnExpStrategy"' + (unlocked ? "" : " disabled") + '>决策建议书 .md</button>' +
+      '        <button type="button" class="btn btn-sm btn-blue" id="btnExpScheduleCsv"' + (unlocked ? "" : " disabled") + '>周排期表 .csv</button>' +
+      '        <button type="button" class="btn btn-sm btn-yellow" id="btnExpSnapshotJson"' + (unlocked ? "" : " disabled") + '>数据快照 .json</button>' +
       '      </div>' +
       '      <div style="font-size:11px;color:var(--ink-soft);margin-top:8px;">提示：<code>周度内容排期表.csv</code> 强制前置 <code>UTF-8 BOM</code>，Excel 双击打开不乱码。</div>' +
       '    </div>' +
@@ -364,8 +364,8 @@
   Modules.register({
     id: "m5",
     viewId: "view-m5",
-    topbarTitle: "M5 · 发散选题台与导出门禁",
-    topbarSubtitle: "权重实时排序 · 无约束 5 角度发散 · 3 项人工复核解锁导出",
+    topbarTitle: "选题发散与导出",
+    topbarSubtitle: "M5 · 权重排序 · 5 角度发散 · 3 项人工复核解锁导出",
     onEnter: function (el) {
       // 每次通过任意门切入时同步刷新发散草稿
       var st = Store.getState();

@@ -97,60 +97,70 @@
         '</div>';
     } else {
       var dimBars = report.dimensions.map(function (d) {
-        var color = d.score >= 72 ? "#FF4D4F" : d.score >= 52 ? "#0095E8" : "#FFD43B";
+        var color = d.score >= 85 ? "#49B886" : d.score >= 70 ? "#2F8EE5" : d.score >= 55 ? "#E86658" : "#F5C451";
         return (
           '<div>' +
-          '  <div class="dim-row-head"><span>' + esc(d.label) + '</span><span class="tabular-nums">' + d.score + ' 分</span></div>' +
+          '  <div class="dim-row-head"><span>' + esc(d.label) + '</span><span class="tabular-nums" style="color:var(--ink-2);">' + d.score + ' 分</span></div>' +
           '  <div class="energy-bar"><div class="energy-fill" style="width:' + d.score + '%;background-color:' + color + ';"></div></div>' +
           '</div>'
         );
       }).join("");
 
       var evidenceRows = report.dimensions.map(function (d) {
-        return '<div style="margin-bottom:7px;"><strong>' + esc(d.label) + '（' + d.score + '分）：</strong><code>' + esc(d.formula) + '</code><div style="color:var(--ink-soft);">实测输入：' + esc(d.rawText) + '</div></div>';
+        return '<div style="margin-bottom:7px;"><strong>' + esc(d.label) + '（' + d.score + '分）：</strong><code>' + esc(d.formula) + '</code><div style="color:var(--ink-2);">实测输入：' + esc(d.rawText) + '</div></div>';
       }).join("");
 
-      var checklistHtml = (report.playbookChecklist || []).map(function (it) {
-        return '<li>' + esc(it) + '</li>';
+      var checklistHtml = (report.playbookChecklist || []).map(function (it, idx) {
+        return '<div class="act-item"><span class="act-dot">' + (idx + 1) + '</span><span>' + esc(it) + '</span></div>';
       }).join("");
+
+      var vRatio = Math.max(15, Math.min(85, Math.round((report.verticalScore / ((report.verticalScore + report.matrixScore) || 1)) * 100)));
 
       verdictHtml =
-        '<div class="comic-card is-data" style="margin-bottom:18px;">' +
-        '  <div class="verdict-hero is-' + report.verdict + '">' +
-        '    <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1;">' +
-        Chars.renderAvatar("shinchan-hero", { size: 52 }) +
-        '      <div>' +
-        '        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
-        '          <span class="tag tag-surge">流派判定</span>' +
-        '          <span class="tabular-nums" style="font-size:12px;font-weight:700;color:var(--ink-soft);">垂直 ' + report.verticalScore + ' vs 矩阵 ' + report.matrixScore + '（差值 ' + report.diff + '）</span>' +
-        '        </div>' +
-        '        <h2 style="font-size:19px;font-weight:900;">' + esc(report.verdictLabel) + '</h2>' +
-        '        <div style="font-size:12.5px;color:var(--ink-soft);margin-top:3px;">' + esc(report.summary) + '</div>' +
+        '<div class="verdict-hero is-' + report.verdict + '">' +
+        '  <div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1;">' +
+        '    <div class="rank-stamp" title="流派等级">' + esc(report.rank) + '</div>' +
+        '    <div>' +
+        '      <h2 style="font-size:19px;font-weight:800;">' + esc(report.verdictLabel) + '</h2>' +
+        '      <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;">' + esc(report.summary) + '</div>' +
+        '      <div style="display:flex;align-items:center;gap:10px;margin-top:9px;font-size:12px;font-weight:700;flex-wrap:wrap;">' +
+        '        <span style="color:var(--coral);">垂直倾向 ' + report.verticalScore + '</span>' +
+        '        <span class="v-compare-bar"><span style="width:' + vRatio + '%;"></span></span>' +
+        '        <span style="color:var(--blue-text);">矩阵倾向 ' + report.matrixScore + '</span>' +
+        '        <span style="color:var(--ink-3);font-weight:500;">（差值 ' + report.diff + '，阈值 ±' + report.threshold + '）</span>' +
         '      </div>' +
         '    </div>' +
-        '    <div class="rank-stamp" title="流派等级">' + esc(report.rank) + '</div>' +
         '  </div>' +
+        Chars.renderAvatar("shinchan", { size: 78, alt: "蜡笔小新竖大拇指" }) +
+        '</div>' +
 
+        '<div class="kpi-strip">' +
+        '  <div class="kpi-strip-item"><div class="kpi-label">粉丝总量（示例）</div><div class="kpi-value">' + (activeCreator.fansTotal >= 10000 ? (activeCreator.fansTotal / 10000).toFixed(1) + " 万" : activeCreator.fansTotal) + '</div><div class="kpi-sub">' + esc(activeCreator.niche) + '赛道</div></div>' +
+        '  <div class="kpi-strip-item is-highlight"><div class="kpi-label">完播率中位数</div><div class="kpi-value tabular-nums" style="color:var(--blue-text);">' + activeCreator.medianCompletion + '%</div><div class="kpi-sub">抗极端爆款干扰</div></div>' +
+        '  <div class="kpi-strip-item"><div class="kpi-label">单条平均涨粉</div><div class="kpi-value tabular-nums">+' + Number(activeCreator.avgFollowerGain).toLocaleString() + '</div><div class="kpi-sub">每千播转化 ' + report.stats.gainPer1k + ' 人</div></div>' +
+        '  <div class="kpi-strip-item"><div class="kpi-label">入库分析样本</div><div class="kpi-value tabular-nums">' + activeCreator.sampleCount + ' 条</div><div class="kpi-sub">满足判定阈值 ≥ 3</div></div>' +
+        '</div>' +
+
+        '<div class="comic-card is-data" style="margin-bottom:16px;">' +
         '  <div class="grid-2" style="align-items:center;">' +
         '    <div id="m3RadarSlot" style="min-height:240px;"></div>' +
         '    <div>' +
-        '      <div style="font-size:13px;font-weight:800;margin-bottom:10px;">5 维白盒评分明细</div>' +
-        '      <div class="dim-bar-list">' + dimBars + '</div>' +
-        '      <div style="margin-top:12px;">' +
-        '        <button type="button" id="btnToggleEvidence" class="btn btn-sm btn-ghost">' + (localState.showEvidence ? "收起白盒判定依据 ▲" : "展开白盒判定依据 ▼") + '</button>' +
+        '      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+        '        <span style="font-size:14px;font-weight:800;">五维白盒评分构成</span>' +
+        '        <button type="button" id="btnToggleEvidence" class="text-link-btn">' + (localState.showEvidence ? "收起计算公式" : "查看计算公式 →") + '</button>' +
         '      </div>' +
+        '      <div class="dim-bar-list">' + dimBars + '</div>' +
         '    </div>' +
         '  </div>' +
-
         '  <div id="m3EvidenceDrawer" class="evidence-drawer"' + (localState.showEvidence ? "" : " hidden") + '>' +
         '    <div style="font-weight:800;margin-bottom:6px;">计算公式与实测数值透明展开（差值阈值 ±' + report.threshold + '）</div>' +
         '    ' + evidenceRows +
         '  </div>' +
+        '</div>' +
 
-        '  <div class="comic-card is-cream" style="box-shadow:none;margin-top:14px;padding:12px 14px;">' +
-        '    <div style="font-weight:800;font-size:13px;">落地打法执行清单（' + esc(report.badge) + '）</div>' +
-        '    <ol class="checklist-ol">' + checklistHtml + '</ol>' +
-        '  </div>' +
+        '<div class="comic-card is-data" style="margin-bottom:16px;">' +
+        '  <div style="font-weight:800;font-size:13.5px;">落地执行清单（' + esc(report.badge) + '模式）</div>' +
+        '  <div class="act-grid">' + checklistHtml + '</div>' +
         '</div>';
     }
 
@@ -199,24 +209,23 @@
       '</div>'
     ) : "";
 
+    var pfTabs = global.SMW_APP && global.SMW_APP.buildPlatformTabsHtml ? global.SMW_APP.buildPlatformTabsHtml(Store.getState().globalPlatform, "data-m3-pf") : "";
+
     container.innerHTML =
+      '<div class="toolbar-row" style="margin-bottom:14px;">' +
+      '  <span style="font-size:13px;color:var(--ink-2);">基于白盒确定性公式评估账号稳定性与转化效率，判断「垂直深耕单号」还是「1 主号 + N 矩阵赛马」。</span>' +
+      pfTabs +
+      '</div>' +
       '<div class="split-m3">' +
-      '  <div class="comic-card is-flat">' +
-      '    <div class="card-head">' +
-      '      <div class="card-title-group">' + Chars.renderAvatar("shinchan", { size: 30 }) + '<h3 class="card-title">对标博主列表</h3></div>' +
-      '      <span class="tag">' + creators.length + ' 位</span>' +
+      '  <div class="comic-card is-data" style="padding:14px 12px;">' +
+      '    <div class="card-head" style="padding:0 6px 8px;border-bottom:1px solid #ECEEF3;margin-bottom:8px;">' +
+      '      <h3 class="card-title" style="font-size:14px;">对标博主</h3>' +
+      '      <span style="font-size:11.5px;color:var(--ink-3);">共 ' + creators.length + ' 位</span>' +
       '    </div>' +
       '    <div class="creator-list">' + creatorsListHtml + '</div>' +
       '  </div>' +
 
       '  <div style="min-width:0;">' +
-      '    <div class="grid-4" style="margin-bottom:16px;">' +
-      '      <div class="kpi-tile"><div class="kpi-label">账号体量</div><div class="kpi-value" style="font-size:21px;">' + (activeCreator.fansTotal >= 10000 ? (activeCreator.fansTotal / 10000).toFixed(1) + "万" : activeCreator.fansTotal) + '</div><div class="kpi-sub">粉丝总量（示例）</div></div>' +
-      '      <div class="kpi-tile"><div class="kpi-label">入库作品数</div><div class="kpi-value tabular-nums" style="font-size:21px;">' + activeCreator.sampleCount + '</div><div class="kpi-sub">总作品参考 ' + activeCreator.totalWorks + '</div></div>' +
-      '      <div class="kpi-tile is-highlight"><div class="kpi-label">完播率中位数</div><div class="kpi-value tabular-nums" style="font-size:21px;">' + activeCreator.medianCompletion + '%</div><div class="kpi-sub">抗极端爆款干扰</div></div>' +
-      '      <div class="kpi-tile"><div class="kpi-label">单条均涨粉</div><div class="kpi-value tabular-nums" style="font-size:21px;">+' + activeCreator.avgFollowerGain + '</div><div class="kpi-sub">当前平台样本口径</div></div>' +
-      '    </div>' +
-
       verdictHtml +
 
       '    <div class="comic-card is-data">' +
@@ -244,6 +253,12 @@
         this.textContent = localState.showEvidence ? "收起白盒判定依据 ▲" : "展开白盒判定依据 ▼";
       });
     }
+
+    container.querySelectorAll("[data-m3-pf]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        Store.setGlobalPlatform(btn.getAttribute("data-m3-pf"));
+      });
+    });
 
     container.querySelectorAll("[data-pick-creator]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -278,8 +293,8 @@
   Modules.register({
     id: "m3",
     viewId: "view-m3",
-    topbarTitle: "M3 · 拆解与「矩阵 vs 垂直」决策台",
-    topbarSubtitle: "白盒 5 维确定性评分 · 核心亮点模块",
+    topbarTitle: "拆解与模式决策",
+    topbarSubtitle: "M3 · 垂直深耕 vs 矩阵赛马 · 核心亮点",
     onEnter: render
   });
 

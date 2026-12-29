@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>社媒数据复盘与 AI 选题决策看板 · 项目二（纯前端 MVP）</title>
-  <meta name="description" content="零构建、纯静态、数据不出本机的社媒数据复盘与 AI 选题决策看板，融合蜡笔小新、樱桃小丸子与哆啦A梦童年漫画风格。" />
+  <title>社媒选题工作台 · v3.0 卡通动漫版</title>
+  <meta name="description" content="零构建、纯静态、数据不出本机的社媒数据复盘与 AI 选题决策看板，清透日式卡通手账风。" />
 
-  <!-- 首屏防闪烁：提前应用已保存或 URL 指定的童年主题皮肤 -->
+  <!-- 首屏防闪烁：提前应用已保存或 URL 指定的皮肤 -->
   <script>
     (function () {
       try {
@@ -18,6 +18,14 @@
       } catch (e) {}
     })();
   </script>
+
+  <!-- 方案 A：在线开源圆润手账圆体 WebFont（断网自动回退本机圆体栈） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap"
+    rel="stylesheet"
+  />
 
   <!-- 样式层：tokens → base → components -->
   <link rel="stylesheet" href="styles/tokens.css" />
@@ -41,7 +49,7 @@
     });
   </script>
 
-  <!-- 五层可升级骨架加载顺序（全部 IIFE + defer，零构建兼容 file:// 与 GitHub Pages） -->
+  <!-- 五层可升级骨架加载顺序（全部 IIFE + defer，兼容 file:// 与 GitHub Pages） -->
   <script src="config/rules.js" defer></script>
   <script src="vendor/miniXlsx.js" defer></script>
   <script src="data/samples.js" defer></script>
@@ -55,6 +63,7 @@
   <script src="adapters/modelAdapter.js" defer></script>
   <script src="scripts/selftest.js" defer></script>
   <script src="scripts/moduleRegistry.js" defer></script>
+  <script src="modules/m0-overview.js" defer></script>
   <script src="modules/m1-hotspots.js" defer></script>
   <script src="modules/m2-importer.js" defer></script>
   <script src="modules/m3-strategy.js" defer></script>
@@ -66,97 +75,108 @@
   <div id="appShell" class="app-shell">
     <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
-    <!-- 1. 左侧固定导航栏（Sidebar） -->
-    <aside id="sidebar" class="sidebar" aria-label="主功能模块导航">
+    <!-- 1. 左侧柔和晴空蓝手账导航栏（Sidebar） -->
+    <aside id="sidebar" class="sidebar" aria-label="工作流主导航">
+      <span class="washi-tape is-pink sidebar-tape" aria-hidden="true"></span>
+
       <div class="sidebar-brand">
         <div class="brand-mark">
-          <div id="brandAvatarSlot"></div>
+          <div class="brand-avatar-frame" id="brandAvatarSlot"></div>
           <div class="brand-text">
-            <span class="brand-name">社媒选题驾驶舱</span>
-            <span class="brand-ver">v2.0 · 童年全明星版</span>
+            <span class="brand-name">社媒选题工作台</span>
+            <span class="brand-ver">v3.0 卡通动漫版</span>
           </div>
         </div>
-        <button type="button" id="btnCollapseSidebar" class="btn btn-sm btn-ghost btn-icon" aria-label="折叠或展开侧边栏" title="折叠/展开侧边栏">⇄</button>
       </div>
 
       <nav class="sidebar-nav">
-        <div class="nav-section-label">五大工作模块（可插拔）</div>
+        <div class="nav-section-label">工作流</div>
 
-        <button type="button" class="nav-btn is-active" data-module-id="m1" aria-current="page">
-          <span class="nav-icon-pill">M1</span>
+        <button type="button" class="nav-btn is-active" data-module-id="m0" aria-current="page">
+          <span class="nav-icon-slot" data-icon="grid"></span>
+          <span class="nav-label">工作台总览</span>
+          <span class="nav-step">00</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-module-id="m1">
+          <span class="nav-icon-slot" data-icon="spark"></span>
           <span class="nav-label">热点灵感池</span>
-          <span id="badgeM1" class="nav-badge">12</span>
+          <span id="badgeM1" class="nav-step">01</span>
         </button>
 
         <button type="button" class="nav-btn" data-module-id="m2">
-          <span class="nav-icon-pill">M2</span>
-          <span class="nav-label">数据导入与清洗</span>
-          <span id="badgeM2" class="nav-badge">36</span>
+          <span class="nav-icon-slot" data-icon="upload"></span>
+          <span class="nav-label">数据导入体检</span>
+          <span id="badgeM2" class="nav-step">02</span>
         </button>
 
         <button type="button" class="nav-btn" data-module-id="m3">
-          <span class="nav-icon-pill">M3</span>
+          <span class="nav-icon-slot" data-icon="compass"></span>
           <span class="nav-label">拆解与模式决策</span>
-          <span id="badgeM3" class="nav-badge is-star">★核心</span>
+          <span class="nav-badge is-star">核心</span>
         </button>
 
         <button type="button" class="nav-btn" data-module-id="m4">
-          <span class="nav-icon-pill">M4</span>
+          <span class="nav-icon-slot" data-icon="chart"></span>
           <span class="nav-label">多平台复盘看板</span>
-          <span id="badgeM4" class="nav-badge">4图</span>
+          <span class="nav-step">04</span>
         </button>
 
         <button type="button" class="nav-btn" data-module-id="m5">
-          <span class="nav-icon-pill">M5</span>
-          <span class="nav-label">发散选题与导出</span>
-          <span id="badgeM5" class="nav-badge">门禁</span>
+          <span class="nav-icon-slot" data-icon="send"></span>
+          <span class="nav-label">选题发散与导出</span>
+          <span id="badgeM5" class="nav-step">05</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="skin-picker-label" style="font-size:11px;font-weight:700;color:var(--ink-muted);padding-left:2px;">童年主题皮肤快切</div>
-        <div id="skinPicker" class="skin-picker" role="group" aria-label="切换主题皮肤"></div>
+        <div class="progress-widget" id="sidebarProgressWidget">
+          <span class="washi-tape is-pink" aria-hidden="true"></span>
+          <div id="sidebarMarukoSlot"></div>
+          <div class="progress-widget-text">
+            <div class="pw-title">本周复盘进度</div>
+            <div class="pw-sub" id="sidebarProgressText">已完成 3 / 4 步</div>
+            <div class="pw-bar-wrap">
+              <div class="pw-bar"><span id="sidebarProgressBar" style="width:75%;"></span></div>
+              <span class="pw-star" id="sidebarProgressStar"></span>
+            </div>
+          </div>
+        </div>
 
-        <div class="foot-actions">
-          <button type="button" id="btnOpenAiModal" class="foot-action-btn">
-            <span id="aiBtnAvatar"></span>
-            <span class="sidebar-foot-text">AI 引擎配置</span>
-          </button>
-          <button type="button" id="btnOpenSelfTest" class="foot-action-btn">
-            <span style="display:inline-flex;width:20px;justify-content:center;font-weight:900;">✓</span>
-            <span class="sidebar-foot-text" id="selfTestBtnText">规则自检（16项）</span>
-          </button>
+        <div class="skin-row">
+          <span class="skin-label">角色主题</span>
+          <div id="skinPicker" class="skin-picker" role="group" aria-label="切换角色主题"></div>
         </div>
       </div>
     </aside>
 
     <!-- 右侧主列 -->
     <div class="main-column">
-      <!-- 2. 顶部粘性工具栏（Topbar） -->
+      <!-- 2. 极简单行粘性顶栏（Topbar，58px） -->
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" id="btnMobileMenu" class="btn btn-sm btn-icon mobile-menu-btn" aria-label="打开菜单">☰</button>
-          <div class="topbar-title-box">
-            <h1 id="topbarTitle" class="topbar-title">M1 · 社媒热点灵感池</h1>
-            <span id="topbarSubtitle" class="topbar-subtitle">纯前端卡片版 · 预留实时热榜接口槽位</span>
-          </div>
-          <div id="globalPlatformPills" class="platform-pills" role="group" aria-label="全局平台筛选"></div>
+          <button type="button" id="btnMobileMenu" class="btn btn-icon btn-ghost mobile-menu-btn" aria-label="打开菜单"></button>
+          <h1 id="topbarTitle" class="topbar-title">工作台总览</h1>
+          <span id="topbarSubtitle" class="topbar-subtitle">从零散社媒数据到下周爆款选题</span>
+          <span id="dataSourceChip" class="status-chip is-demo"><span class="status-dot"></span><span id="dataSourceText">脱敏示例 · 36 条</span></span>
         </div>
 
         <div class="topbar-right">
-          <span id="dataSourceChip" class="status-chip is-demo">脱敏示例 · 36 条</span>
-          <button type="button" id="btnTopSelfTest" class="btn btn-sm btn-yellow hide-mobile">规则自检</button>
-          <button type="button" id="btnTopModelChip" class="btn btn-sm btn-ghost hide-mobile">离线模板模式</button>
+          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-18）" aria-label="规则自检"></button>
+          <button type="button" id="btnTopModelChip" class="btn btn-icon btn-ghost" title="AI 模型适配层配置（离线模板模式）" aria-label="AI 引擎配置"></button>
+          <button type="button" id="btnTopImport" class="btn btn-primary btn-sm">+ 导入新数据</button>
+          <span id="topSparkleSlot" class="hide-mobile"></span>
         </div>
       </header>
 
       <!-- 3. 主内容画布（Workspace） -->
       <main class="workspace" id="workspace">
-        <section id="view-m1" class="module-view is-active" aria-label="M1 社媒热点灵感池"></section>
-        <section id="view-m2" class="module-view" hidden aria-label="M2 数据导入与清洗体检台"></section>
-        <section id="view-m3" class="module-view" hidden aria-label="M3 作品博主拆解与模式决策台"></section>
-        <section id="view-m4" class="module-view" hidden aria-label="M4 多平台复盘看板"></section>
-        <section id="view-m5" class="module-view" hidden aria-label="M5 完播与热度发散选题及导出"></section>
+        <section id="view-m0" class="module-view is-active" aria-label="00 工作台总览"></section>
+        <section id="view-m1" class="module-view" hidden aria-label="01 社媒热点灵感池"></section>
+        <section id="view-m2" class="module-view" hidden aria-label="02 数据导入体检"></section>
+        <section id="view-m3" class="module-view" hidden aria-label="03 拆解与模式决策"></section>
+        <section id="view-m4" class="module-view" hidden aria-label="04 多平台复盘看板"></section>
+        <section id="view-m5" class="module-view" hidden aria-label="05 选题发散与导出"></section>
       </main>
     </div>
   </div>
@@ -172,7 +192,7 @@
           <span id="drawerAvatarSlot"></span>
           <h2 id="workDrawerTitle" class="card-title">单篇作品复盘抽屉</h2>
         </div>
-        <button type="button" id="btnCloseDrawer" class="btn btn-sm btn-icon" aria-label="关闭抽屉">✕</button>
+        <button type="button" id="btnCloseDrawer" class="btn btn-sm btn-icon btn-ghost" aria-label="关闭抽屉">✕</button>
       </div>
       <div id="workDrawerBody"></div>
     </div>
@@ -183,12 +203,12 @@
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="selfTestModalTitle">
       <div class="card-head">
         <div class="card-title-group">
-          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-16）</h2>
+          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-18）</h2>
           <span id="selfTestSummaryChip" class="tag tag-mint">待运行</span>
         </div>
         <div class="toolbar-group">
-          <button type="button" id="btnRerunSelfTest" class="btn btn-sm btn-blue">重新运行</button>
-          <button type="button" id="btnCloseSelfTest" class="btn btn-sm btn-icon" aria-label="关闭自检弹窗">✕</button>
+          <button type="button" id="btnRerunSelfTest" class="btn btn-sm btn-primary">重新运行</button>
+          <button type="button" id="btnCloseSelfTest" class="btn btn-sm btn-icon btn-ghost" aria-label="关闭自检弹窗">✕</button>
         </div>
       </div>
       <div id="selfTestResultsBody"></div>
@@ -203,7 +223,7 @@
           <span id="aiModalAvatarSlot"></span>
           <h2 id="aiModalTitle" class="card-title">AI 模型适配层配置</h2>
         </div>
-        <button type="button" id="btnCloseAiModal" class="btn btn-sm btn-icon" aria-label="关闭配置弹窗">✕</button>
+        <button type="button" id="btnCloseAiModal" class="btn btn-sm btn-icon btn-ghost" aria-label="关闭配置弹窗">✕</button>
       </div>
 
       <div class="notice-banner is-info">
@@ -238,7 +258,7 @@
 
         <div class="toolbar-row" style="margin-bottom:0;margin-top:6px;">
           <button type="button" id="btnClearAiKey" class="btn btn-sm btn-ghost">清空内存 Key</button>
-          <button type="button" id="btnSaveAiConfig" class="btn btn-primary">保存配置</button>
+          <button type="button" id="btnSaveAiConfig" class="btn btn-primary btn-sm">保存配置</button>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-16（16 项确定性断言）。
+   当前基线：T-01 ~ T-18（18 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -299,6 +299,42 @@
             rWidth >= 420 && cFirstX >= 70,
             "雷达图 viewBox 宽=" + rWidth + "（>=420 防左标签裁切），曲线图首点 x=" + cFirstX + "（>=70 防与 Y 轴刻度重叠）。",
             "图布局回归异常：radarWidth=" + rWidth + ", curveFirstX=" + cFirstX
+          );
+        }
+      },
+      {
+        id: "T-17",
+        name: "回归锁：v3.0 默认 00 总览首页、破框金皇冠与丝带勋章渲染",
+        run: function () {
+          var v0 = document.getElementById("view-m0");
+          var hasCrown = Boolean(v0 && v0.querySelector(".crown-topper"));
+          var wfCount = v0 ? v0.querySelectorAll(".m0-wf-card").length : 0;
+          var medalCount = v0 ? v0.querySelectorAll(".ribbon-medal").length : 0;
+          return assert(
+            wfCount === 4 && hasCrown && medalCount === 3,
+            "00 总览包含 4 张工作流卡片、1 枚破框金皇冠与 3 枚飘尾丝带勋章。",
+            "总览结构异常：wfCount=" + wfCount + ", hasCrown=" + hasCrown + ", medals=" + medalCount
+          );
+        }
+      },
+      {
+        id: "T-18",
+        name: "回归锁：v3.0 去除粗黑硬阴影 & 高清角色素材路径挂载",
+        run: function () {
+          var probe = document.createElement("div");
+          probe.className = "comic-card";
+          document.body.appendChild(probe);
+          var shadow = global.getComputedStyle(probe).boxShadow || "";
+          document.body.removeChild(probe);
+          var noHardShadow = shadow.indexOf("4px 4px 0px") < 0 && shadow.indexOf("3px 3px 0px") < 0;
+          var heroImg = document.querySelector(".m0-hero-art img");
+          var heroOk = Boolean(heroImg && (heroImg.getAttribute("src") || "").indexOf("hero-banner.png") >= 0);
+          var avImg = document.querySelector("#brandAvatarSlot img");
+          var avOk = Boolean(avImg && (avImg.getAttribute("src") || "").indexOf("doraemon.png") >= 0);
+          return assert(
+            noHardShadow && heroOk && avOk,
+            "核心卡片采用柔雾弥散阴影（无硬黑投影），横幅与角色 PNG 路径正确挂载。",
+            "视觉红线异常：shadow=" + shadow + ", heroOk=" + heroOk + ", avOk=" + avOk
           );
         }
       }

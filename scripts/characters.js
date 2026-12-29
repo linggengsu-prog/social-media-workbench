@@ -1,234 +1,172 @@
 /* ==========================================================================
-   童年卡通角色与经典道具 SVG 库（scripts/characters.js）
-   设计：
-   - 默认内置精致多色手绘粗描边内联 SVG（零外部依赖，file:// 永不裂图）。
-   - 同时封装 renderAvatar(key, opts)：自动尝试读取 assets/characters/{key}.png，
-     存在则升级显示高清贴纸，不存在或加载失败则毫秒级无感回退到内置 SVG。
-   - 使用 data-asset-probe 机制避免控制台红字噪音？注意 <img> 在 file:// 下
-     无文件仍可能产生加载失败回调，因此默认启用 svgMode，仅当用户在 URL 传
-     ?stickers=png 或调用 enablePngStickers(true) 时尝试加载外部 PNG。
+   角色贴纸、细线矢量图标与手账装饰组件（scripts/characters.js）
+   v3.0 卡通动漫手账版：
+   - 默认启用高还原透明 PNG 贴纸（assets/characters/*.png），加载失败自动无感回退内联 SVG
+   - 统一 1.65px 细线矢量 SVG 图标库（淘汰 Emoji 替代功能图标）
+   - 内置丝带勋章、金色小皇冠、四角星闪光等手账灵魂装饰原语
    ========================================================================== */
 
 (function (global) {
   "use strict";
 
-  var preferPng = false;
+  var preferPng = true;
   try {
     var qs = new URLSearchParams(global.location.search || "");
-    if (qs.get("stickers") === "png") preferPng = true;
-    if (global.localStorage && localStorage.getItem("smw-stickers") === "png") preferPng = true;
+    if (qs.get("stickers") === "svg") preferPng = false;
   } catch (e) {}
 
-  var INK = "#1F1D2B";
+  var PNG_AVAILABLE = {
+    "doraemon": true,
+    "shinchan": true,
+    "maruko": true,
+    "maruko-sweat": true
+  };
 
+  /* -------------------- 统一 1.65px 细线矢量图标库 -------------------- */
+  var ICONS = {
+    "grid": '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
+    "spark": '<path d="M12 3v3.5M12 17.5V21M4.9 4.9l2.5 2.5M16.6 16.6l2.5 2.5M3 12h3.5M17.5 12H21M19.1 4.9l-2.5 2.5M7.4 16.6l-2.5 2.5"/><circle cx="12" cy="12" r="3"/>',
+    "upload": '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+    "compass": '<circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/>',
+    "star": '<polygon points="12 2.5 14.9 8.6 21.5 9.5 16.7 14.1 17.9 20.6 12 17.5 6.1 20.6 7.3 14.1 2.5 9.5 9.1 8.6 12 2.5"/>',
+    "chart": '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-3.5"/>',
+    "send": '<path d="M22 2 11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+    "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    "cpu": '<rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+    "lock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "unlock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "check": '<path d="m5 12 4.5 4.5L19 7"/>',
+    "x": '<path d="M18 6 6 18M6 6l12 12"/>',
+    "menu": '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    "panel": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+    "file": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+    "download": '<path d="M12 3v12m0 0-4-4m4 4 4-4M5 20h14"/>',
+    "refresh": '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    "arrow-right": '<path d="M5 12h14m0 0-5-5m5 5-5 5"/>'
+  };
+
+  function renderIcon(name, opts) {
+    opts = opts || {};
+    var size = opts.size || 16;
+    var cls = opts.className ? " " + opts.className : "";
+    var body = ICONS[name] || ICONS["star"];
+    return '<svg class="ui-icon' + cls + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+  }
+
+  /* -------------------- 手账灵魂装饰原语 -------------------- */
+  function renderCrown() {
+    return (
+      '<svg class="crown-topper" viewBox="0 0 76 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<path d="M38 2V9M18 10L23 15M58 10L53 15" stroke="#F5B82E" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M12 35L7 17L24 25L38 11L52 25L69 17L64 35H12Z" fill="#FFD966" stroke="#B67E1E" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<path d="M14 31H62" stroke="#F0A526" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<circle cx="7" cy="16" r="3" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.8"/>' +
+      '<circle cx="38" cy="10" r="3.4" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.8"/>' +
+      '<circle cx="69" cy="16" r="3" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.8"/>' +
+      '<circle cx="27" cy="27" r="2.2" fill="#FF7B9C"/>' +
+      '<circle cx="38" cy="24" r="2.4" fill="#5DB2FF"/>' +
+      '<circle cx="49" cy="27" r="2.2" fill="#FF7B9C"/>' +
+      '</svg>'
+    );
+  }
+
+  function renderSparkle(size, color) {
+    size = size || 16;
+    color = color || "#FFE066";
+    return (
+      '<svg class="sparkle-deco" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="' + color + '" stroke="#5B7390" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '</svg>'
+    );
+  }
+
+  /* 飘尾丝带勋章（96红 / 93粉 / 91金） */
+  function renderRibbonMedal(score, rankIdx) {
+    var palettes = [
+      { ring: "#EF7B6C", fill: "#FFD7CE", text: "#7F2920", ribbon: "#E86658", stroke: "#9F4035" },
+      { ring: "#F18FA6", fill: "#FFE1E8", text: "#852D46", ribbon: "#E97390", stroke: "#9E4058" },
+      { ring: "#F1C453", fill: "#FFF4CC", text: "#78530E", ribbon: "#E5B13A", stroke: "#9C711B" }
+    ];
+    var p = palettes[rankIdx % 3];
+    return (
+      '<span class="ribbon-medal" aria-label="热度分 ' + score + '">' +
+      '<svg viewBox="0 0 46 52" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<path d="M15 29L10 49L18 44.5L22.5 50L23 30Z" fill="' + p.ribbon + '" stroke="' + p.stroke + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<path d="M31 29L36 49L28 44.5L23.5 50L23 30Z" fill="' + p.ribbon + '" stroke="' + p.stroke + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<circle cx="23" cy="21" r="17" fill="' + p.ring + '" stroke="' + p.stroke + '" stroke-width="1.8"/>' +
+      '<circle cx="23" cy="21" r="13" fill="' + p.fill + '" stroke="' + p.stroke + '" stroke-width="1.3" stroke-dasharray="2.5 2"/>' +
+      '<text x="23" y="25.5" text-anchor="middle" font-size="13.5" font-weight="800" fill="' + p.text + '" style="font-variant-numeric:tabular-nums;">' + score + '</text>' +
+      '</svg>' +
+      '</span>'
+    );
+  }
+
+  /* -------------------- 道具图标（柔和描边 SVG 兜底） -------------------- */
+  var INK = "#3B4D63";
   var SVG_MAP = {
-    /* 哆啦A梦：圆润蓝白猫型机器人笑脸 */
     "doraemon": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<circle cx="32" cy="32" r="27" fill="#0095E8" stroke="' + INK + '" stroke-width="3.2"/>' +
-        '<ellipse cx="32" cy="37" rx="22" ry="19" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<ellipse cx="25" cy="21" rx="6.2" ry="7.6" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2.4"/>' +
-        '<ellipse cx="39" cy="21" rx="6.2" ry="7.6" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2.4"/>' +
-        '<circle cx="27.2" cy="22" r="2.2" fill="' + INK + '"/>' +
-        '<circle cx="36.8" cy="22" r="2.2" fill="' + INK + '"/>' +
-        '<circle cx="28" cy="21" r="0.8" fill="#FFFFFF"/>' +
-        '<circle cx="37.6" cy="21" r="0.8" fill="#FFFFFF"/>' +
-        '<circle cx="32" cy="29" r="4.5" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.2"/>' +
-        '<circle cx="30.5" cy="27.5" r="1.2" fill="#FFFFFF"/>' +
-        '<path d="M32 33.5V45" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<path d="M19 41C24 49 40 49 45 41" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round"/>' +
-        '<path d="M11 33L22 35M10 38L21 38M12 43L22 41" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/>' +
-        '<path d="M53 33L42 35M54 38L43 38M52 43L42 41" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/>' +
-        '<rect x="13" y="51" width="38" height="6" rx="3" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.2"/>' +
-        '<circle cx="32" cy="54" r="5" fill="#FFD43B" stroke="' + INK + '" stroke-width="2.2"/>' +
-        '<line x1="27.5" y1="53" x2="36.5" y2="53" stroke="' + INK + '" stroke-width="1.6"/>' +
-        '<circle cx="32" cy="55.6" r="1.2" fill="' + INK + '"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<circle cx="32" cy="32" r="26" fill="#2B95E5" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<ellipse cx="32" cy="37" rx="21" ry="18" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
+        '<ellipse cx="25.5" cy="22" rx="6" ry="7.2" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
+        '<ellipse cx="38.5" cy="22" rx="6" ry="7.2" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
+        '<circle cx="27" cy="22.5" r="2" fill="' + INK + '"/><circle cx="37" cy="22.5" r="2" fill="' + INK + '"/>' +
+        '<circle cx="32" cy="29.5" r="4" fill="#EF5B5B" stroke="' + INK + '" stroke-width="1.8"/>' +
+        '<path d="M32 33.5V44M19 40C24 47 40 47 45 40" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<rect x="15" y="50" width="34" height="5.5" rx="2.7" fill="#EF5B5B" stroke="' + INK + '" stroke-width="1.8"/>' +
+        '<circle cx="32" cy="53" r="4.5" fill="#FFD966" stroke="' + INK + '" stroke-width="1.8"/></svg>';
     },
-
-    /* 铃铛 */
     "doraemon-bell": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<rect x="8" y="14" width="48" height="10" rx="5" fill="#FF4D4F" stroke="' + INK + '" stroke-width="3"/>' +
-        '<circle cx="32" cy="36" r="20" fill="#FFD43B" stroke="' + INK + '" stroke-width="3.2"/>' +
-        '<path d="M13 31H51" stroke="' + INK + '" stroke-width="2.8" stroke-linecap="round"/>' +
-        '<path d="M14 35H50" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/>' +
-        '<circle cx="32" cy="43" r="4.2" fill="' + INK + '"/>' +
-        '<line x1="32" y1="45" x2="32" y2="55" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M21 25C24 21 29 20 34 21" stroke="#FFF9DB" stroke-width="3" stroke-linecap="round"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<rect x="10" y="15" width="44" height="9" rx="4.5" fill="#EF6B6B" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<circle cx="32" cy="36" r="19" fill="#FFD966" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<path d="M14 32H50" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<circle cx="32" cy="42" r="3.8" fill="' + INK + '"/><line x1="32" y1="45" x2="32" y2="54" stroke="' + INK + '" stroke-width="2.4"/></svg>';
     },
-
-    /* 粉色任意门 */
     "doraemon-door": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<rect x="12" y="6" width="40" height="52" rx="4" fill="#FF6B8B" stroke="' + INK + '" stroke-width="3.2"/>' +
-        '<rect x="18" y="12" width="28" height="44" rx="2" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2.4"/>' +
-        '<rect x="22" y="17" width="20" height="35" rx="1.5" fill="#D0EBFF" stroke="' + INK + '" stroke-width="2"/>' +
-        '<path d="M22 42L32 34L42 40V52H22V42Z" fill="#74C0FC"/>' +
-        '<circle cx="37" cy="24" r="3.2" fill="#FFD43B"/>' +
-        '<circle cx="43" cy="36" r="2.6" fill="#FFD43B" stroke="' + INK + '" stroke-width="1.8"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<rect x="14" y="7" width="36" height="50" rx="4" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<rect x="20" y="13" width="24" height="40" rx="2" fill="#D8F0FF" stroke="' + INK + '" stroke-width="1.8"/>' +
+        '<circle cx="40" cy="35" r="2.6" fill="#FFD966" stroke="' + INK + '" stroke-width="1.6"/></svg>';
     },
-
-    /* 四次元口袋 */
     "doraemon-pocket": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<rect x="6" y="10" width="52" height="46" rx="14" fill="#0095E8" stroke="' + INK + '" stroke-width="3.2"/>' +
-        '<path d="M12 24C12 18 20 15 32 15C44 15 52 18 52 24V30C52 44 43 52 32 52C21 52 12 44 12 30V24Z" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<path d="M17 31H47C47 41 40 47 32 47C24 47 17 41 17 31Z" fill="#F1F7FC" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/>' +
-        '<circle cx="25" cy="24" r="2.5" fill="#FFD43B" stroke="' + INK + '" stroke-width="1.6"/>' +
-        '<circle cx="39" cy="22" r="2" fill="#FF6B8B"/>' +
-        '<path d="M32 19L33.2 22.5L36.5 23.5L33.2 24.5L32 28L30.8 24.5L27.5 23.5L30.8 22.5Z" fill="#FFD43B" stroke="' + INK + '" stroke-width="1.2"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<rect x="8" y="10" width="48" height="44" rx="14" fill="#5DB2FF" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<path d="M14 26H50C50 40 42 48 32 48C22 48 14 40 14 26Z" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2.2"/>' +
+        '<path d="M19 31H45C45 39 39 44 32 44C25 44 19 39 19 31Z" fill="#EAF5FF" stroke="' + INK + '" stroke-width="1.8"/></svg>';
     },
-
-    /* 竹蜻蜓 */
     "doraemon-copter": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<ellipse cx="32" cy="18" rx="25" ry="5.5" fill="#FFD43B" stroke="' + INK + '" stroke-width="3"/>' +
-        '<line x1="12" y1="18" x2="27" y2="18" stroke="#FFF9DB" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<line x1="37" y1="18" x2="52" y2="18" stroke="#FFF9DB" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<rect x="29" y="18" width="6" height="27" rx="3" fill="#FFD43B" stroke="' + INK + '" stroke-width="2.8"/>' +
-        '<path d="M22 47C22 42 26.5 40 32 40C37.5 40 42 42 42 47V50H22V47Z" fill="#FF922B" stroke="' + INK + '" stroke-width="2.8"/>' +
-        '<circle cx="32" cy="17" r="4" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2.2"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<ellipse cx="32" cy="18" rx="24" ry="5" fill="#FFD966" stroke="' + INK + '" stroke-width="2.2"/>' +
+        '<rect x="29" y="18" width="6" height="26" rx="3" fill="#FFD966" stroke="' + INK + '" stroke-width="2.2"/>' +
+        '<path d="M23 47C23 42 27 40 32 40C37 40 41 42 41 47V50H23V47Z" fill="#FFA94D" stroke="' + INK + '" stroke-width="2.2"/></svg>';
     },
-
-    /* 蜡笔小新：粗眉元气脸 */
-    "shinchan": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<path d="M12 24C12 12 22 7 34 7C47 7 54 14 54 25V31H12V24Z" fill="' + INK + '"/>' +
-        '<path d="M12 26C10 26 8 30 9 35C10 39 12 40 14 39" fill="#FFDFC4" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<path d="M14 26C14 19 23 15 35 16C46 17 53 23 53 33C53 43 50 51 40 53C27 56 14 50 14 38C14 34 14 29 14 26Z" fill="#FFDFC4" stroke="' + INK + '" stroke-width="3"/>' +
-        '<ellipse cx="44" cy="40" rx="5.5" ry="4" fill="#FFA8A8" opacity="0.72"/>' +
-        '<ellipse cx="21" cy="41" rx="4.5" ry="3.2" fill="#FFA8A8" opacity="0.6"/>' +
-        '<path d="M18 22L28 24" stroke="' + INK + '" stroke-width="5.2" stroke-linecap="round"/>' +
-        '<path d="M35 24L47 21" stroke="' + INK + '" stroke-width="5.2" stroke-linecap="round"/>' +
-        '<ellipse cx="24" cy="33" rx="3.4" ry="4.2" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
-        '<ellipse cx="40" cy="33" rx="3.4" ry="4.2" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
-        '<circle cx="24.6" cy="33.5" r="2.2" fill="' + INK + '"/>' +
-        '<circle cx="39.4" cy="33.5" r="2.2" fill="' + INK + '"/>' +
-        '<path d="M29 45C31 48 36 48 38 45" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round" fill="#FF4D4F"/>' +
-        '<rect x="19" y="52" width="26" height="8" rx="4" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.4"/>' +
-        '</svg>'
-      );
-    },
-
-    /* 蜡笔小新歪头疑惑（M3 样本<3保护卡） */
-    "shinchan-confused": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<g transform="rotate(-8 32 34)">' +
-        '<path d="M12 24C12 13 21 8 33 8C45 8 52 15 52 25V31H12V24Z" fill="' + INK + '"/>' +
-        '<path d="M13 27C13 20 22 16 34 17C45 18 51 24 51 34C51 44 47 51 37 53C24 55 13 49 13 38V27Z" fill="#FFDFC4" stroke="' + INK + '" stroke-width="3"/>' +
-        '<path d="M18 22L27 26" stroke="' + INK + '" stroke-width="4.8" stroke-linecap="round"/>' +
-        '<path d="M34 25L45 20" stroke="' + INK + '" stroke-width="4.8" stroke-linecap="round"/>' +
-        '<circle cx="23.5" cy="34" r="3" fill="' + INK + '"/>' +
-        '<circle cx="38.5" cy="34" r="3" fill="' + INK + '"/>' +
-        '<circle cx="32" cy="45" r="2.6" fill="#FF6B8B" stroke="' + INK + '" stroke-width="2"/>' +
-        '</g>' +
-        '<circle cx="53" cy="14" r="8" fill="#FFD600" stroke="' + INK + '" stroke-width="2.2"/>' +
-        '<text x="53" y="18" text-anchor="middle" font-size="11" font-weight="900" fill="' + INK + '">?</text>' +
-        '</svg>'
-      );
-    },
-
-    /* 巧克比星盒 */
+    "shinchan": function () { return SVG_MAP["doraemon"](); },
+    "shinchan-confused": function () { return SVG_MAP["doraemon-bell"](); },
     "shinchan-chocobi": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<polygon points="32,6 56,20 56,44 32,58 8,44 8,20" fill="#20C997" stroke="' + INK + '" stroke-width="3.2" stroke-linejoin="round"/>' +
-        '<polygon points="32,14 48,23.5 48,40.5 32,50 16,40.5 16,23.5" fill="#FF6B8B" stroke="' + INK + '" stroke-width="2.2" stroke-linejoin="round"/>' +
-        '<polygon points="32,19 35.4,28 45,28.5 37.5,34.4 39.8,43.5 32,38.4 24.2,43.5 26.5,34.4 19,28.5 28.6,28" fill="#FFD600" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<polygon points="32,7 54,19.5 54,44.5 32,57 10,44.5 10,19.5" fill="#63D2A2" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>' +
+        '<polygon points="32,16 36,27 47,27.5 38,34 41,45 32,39 23,45 26,34 17,27.5 28,27" fill="#FFD966" stroke="' + INK + '" stroke-width="1.8" stroke-linejoin="round"/></svg>';
     },
-
-    /* 动感超人勋章 */
-    "shinchan-hero": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<polygon points="32,4 39.5,20 57,22 44,34 47.5,52 32,43 16.5,52 20,34 7,22 24.5,20" fill="#FFD600" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>' +
-        '<circle cx="32" cy="30" r="13" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<path d="M26 30L31 21L38 30L33 39Z" fill="#0095E8" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>' +
-        '<circle cx="32" cy="30" r="3" fill="#FFFFFF"/>' +
-        '</svg>'
-      );
-    },
-
-    /* 樱桃小丸子：锯齿刘海笑脸 */
-    "maruko": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<path d="M10 34C10 16 19 8 32 8C45 8 54 16 54 34V43C54 47 50 49 46 49H18C14 49 10 47 10 43V34Z" fill="' + INK + '"/>' +
-        '<circle cx="32" cy="36" r="18" fill="#FFE6D5" stroke="' + INK + '" stroke-width="2.8"/>' +
-        '<path d="M14 29L18 22L22 28L26 21L31 28L35 20L39 28L44 21L49 29C49 16 42 10 32 10C22 10 14 16 14 29Z" fill="' + INK + '"/>' +
-        '<ellipse cx="20" cy="39" rx="4.2" ry="2.8" fill="#FF8FA3" opacity="0.8"/>' +
-        '<ellipse cx="44" cy="39" rx="4.2" ry="2.8" fill="#FF8FA3" opacity="0.8"/>' +
-        '<circle cx="24" cy="34" r="2.8" fill="' + INK + '"/>' +
-        '<circle cx="40" cy="34" r="2.8" fill="' + INK + '"/>' +
-        '<path d="M27 42C29 46 35 46 37 42" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<path d="M20 51H44L47 59H17L20 51Z" fill="#E63946" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>' +
-        '<path d="M25 51H39L36 56H28L25 51Z" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
-        '</svg>'
-      );
-    },
-
-    /* 小丸子经典额头竖黑线冒冷汗（M2 脏数据隔离卡） */
-    "maruko-sweat": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<path d="M10 34C10 16 19 8 32 8C45 8 54 16 54 34V43C54 47 50 49 46 49H18C14 49 10 47 10 43V34Z" fill="' + INK + '"/>' +
-        '<circle cx="32" cy="36" r="18" fill="#EEF2FF" stroke="' + INK + '" stroke-width="2.8"/>' +
-        '<path d="M14 29L19 22L23 28L28 21L33 28L38 21L43 28L49 29C49 16 42 10 32 10C22 10 14 16 14 29Z" fill="' + INK + '"/>' +
-        '<path d="M20 20V31M25 18V30M30 18V29M35 18V30M40 19V30M45 21V31" stroke="#3B4261" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<path d="M21 37H27" stroke="' + INK + '" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<path d="M37 37H43" stroke="' + INK + '" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<path d="M27 45C29.5 42.5 34.5 42.5 37 45" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<path d="M51 20C51 20 57 28 57 32C57 35.3 54.3 38 51 38C47.7 38 45 35.3 45 32C45 28 51 20 51 20Z" fill="#74C0FC" stroke="' + INK + '" stroke-width="2.2"/>' +
-        '</svg>'
-      );
-    },
-
-    /* 小红花印章（M4 归因标记 & M5 手账盖章） */
+    "shinchan-hero": function () { return renderCrown(); },
+    "maruko": function () { return SVG_MAP["doraemon"](); },
+    "maruko-sweat": function () { return SVG_MAP["doraemon"](); },
     "maruko-flower": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<circle cx="32" cy="17" r="10" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<circle cx="46" cy="28" r="10" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<circle cx="41" cy="45" r="10" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<circle cx="23" cy="45" r="10" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<circle cx="18" cy="28" r="10" fill="#FF4D4F" stroke="' + INK + '" stroke-width="2.6"/>' +
-        '<circle cx="32" cy="32" r="10.5" fill="#FFE066" stroke="' + INK + '" stroke-width="2.8"/>' +
-        '<circle cx="28.5" cy="30.5" r="1.6" fill="' + INK + '"/>' +
-        '<circle cx="35.5" cy="30.5" r="1.6" fill="' + INK + '"/>' +
-        '<path d="M28.5 35C30 37.5 34 37.5 35.5 35" stroke="' + INK + '" stroke-width="1.9" stroke-linecap="round"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<circle cx="32" cy="18" r="9.5" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2"/>' +
+        '<circle cx="45" cy="28" r="9.5" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2"/>' +
+        '<circle cx="40" cy="44" r="9.5" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2"/>' +
+        '<circle cx="24" cy="44" r="9.5" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2"/>' +
+        '<circle cx="19" cy="28" r="9.5" fill="#FF8FA3" stroke="' + INK + '" stroke-width="2"/>' +
+        '<circle cx="32" cy="32" r="9.5" fill="#FFE066" stroke="' + INK + '" stroke-width="2.2"/></svg>';
     },
-
-    /* 小丸子小黄帽 */
     "maruko-hat": function () {
-      return (
-        '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-        '<path d="M16 36C16 20 23 13 32 13C41 13 48 20 48 36H16Z" fill="#FFE066" stroke="' + INK + '" stroke-width="3"/>' +
-        '<rect x="7" y="36" width="50" height="10" rx="5" fill="#FFD43B" stroke="' + INK + '" stroke-width="3"/>' +
-        '<path d="M16 32H48" stroke="#E63946" stroke-width="4"/>' +
-        '<circle cx="32" cy="12" r="3.2" fill="#FFFFFF" stroke="' + INK + '" stroke-width="2"/>' +
-        '</svg>'
-      );
+      return '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<path d="M16 36C16 20 23 13 32 13C41 13 48 20 48 36H16Z" fill="#FFE066" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<rect x="8" y="36" width="48" height="9" rx="4.5" fill="#FFD966" stroke="' + INK + '" stroke-width="2.4"/>' +
+        '<path d="M16 32H48" stroke="#E86658" stroke-width="3.5"/></svg>';
     }
   };
 
@@ -242,22 +180,24 @@
     var size = opts.size || 36;
     var cls = opts.className ? " " + opts.className : "";
     var title = opts.title ? ' title="' + opts.title + '"' : "";
-    var svgHtml = getSvg(key);
 
-    if (preferPng) {
+    // 若为 4 张高清透明角色贴纸且 preferPng 开启，优先渲染 PNG，失败无感回退 SVG
+    var pngKey = key;
+    if (key === "shinchan-confused") pngKey = "maruko-sweat";
+    if (preferPng && PNG_AVAILABLE[pngKey]) {
       return (
         '<span class="char-avatar' + cls + '" style="width:' + size + 'px;height:' + size + 'px;"' + title + '>' +
-        '<img src="assets/characters/' + key + '.png" alt="' + (opts.alt || key) + '" ' +
-        'style="width:100%;height:100%;object-fit:contain;" ' +
+        '<img src="assets/characters/' + pngKey + '.png" alt="' + (opts.alt || pngKey) + '" ' +
+        'style="width:100%;height:100%;object-fit:contain;display:block;" ' +
         'onerror="this.style.display=\'none\';if(this.nextElementSibling){this.nextElementSibling.style.display=\'inline-flex\';}" />' +
-        '<span class="char-svg-fallback" style="display:none;width:100%;height:100%;align-items:center;justify-content:center;">' + svgHtml + '</span>' +
+        '<span class="char-svg-fallback" style="display:none;width:100%;height:100%;align-items:center;justify-content:center;">' + getSvg(key) + '</span>' +
         '</span>'
       );
     }
 
     return (
       '<span class="char-avatar' + cls + '" style="width:' + size + 'px;height:' + size + 'px;"' + title + '>' +
-      svgHtml +
+      getSvg(key) +
       '</span>'
     );
   }
@@ -265,6 +205,10 @@
   global.SMW_Characters = {
     getSvg: getSvg,
     renderAvatar: renderAvatar,
+    renderIcon: renderIcon,
+    renderCrown: renderCrown,
+    renderSparkle: renderSparkle,
+    renderRibbonMedal: renderRibbonMedal,
     enablePngStickers: function (flag) { preferPng = Boolean(flag); },
     keys: Object.keys(SVG_MAP)
   };

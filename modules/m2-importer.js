@@ -150,11 +150,11 @@
 
       pendingBanner +
 
-      '<div class="grid-4" style="margin-bottom:18px;">' +
-      '  <div class="kpi-tile"><div class="kpi-label">总导入/体检条数</div><div class="kpi-value tabular-nums">' + stats.totalRows + '</div><div class="kpi-sub">含有效、重复与隔离</div></div>' +
-      '  <div class="kpi-tile is-highlight"><div class="kpi-label">有效入库条数</div><div class="kpi-value tabular-nums">' + (st.works || []).length + '</div><div class="kpi-sub">当前底表可用样本</div></div>' +
-      '  <div class="kpi-tile"><div class="kpi-label">自动去重拦截</div><div class="kpi-value tabular-nums">' + stats.duplicateCount + '</div><div class="kpi-sub">按平台 + 作品 ID / 标题日期</div></div>' +
-      '  <div class="kpi-tile" style="' + (dirtyRows.length ? "background:var(--c-warn-bg);" : "") + '"><div class="kpi-label">异常隔离条数</div><div class="kpi-value tabular-nums">' + dirtyRows.length + '</div><div class="kpi-sub">' + (dirtyRows.length ? "请在下表修正或忽略" : "体检状态良好") + '</div></div>' +
+      '<div class="kpi-strip" style="margin-bottom:18px;">' +
+      '  <div class="kpi-strip-item"><div class="kpi-label">总导入/体检条数</div><div class="kpi-value tabular-nums">' + stats.totalRows + '</div><div class="kpi-sub">含有效、重复与隔离</div></div>' +
+      '  <div class="kpi-strip-item is-highlight"><div class="kpi-label">有效入库条数</div><div class="kpi-value tabular-nums" style="color:var(--blue-text);">' + (st.works || []).length + '</div><div class="kpi-sub">当前底表可用样本</div></div>' +
+      '  <div class="kpi-strip-item"><div class="kpi-label">自动去重拦截</div><div class="kpi-value tabular-nums">' + stats.duplicateCount + '</div><div class="kpi-sub">按平台 + 作品 ID / 标题日期</div></div>' +
+      '  <div class="kpi-strip-item" style="' + (dirtyRows.length ? "background:var(--c-warn-bg);" : "") + '"><div class="kpi-label">异常隔离条数</div><div class="kpi-value tabular-nums">' + dirtyRows.length + '</div><div class="kpi-sub">' + (dirtyRows.length ? "请在下表修正或忽略" : "体检状态良好") + '</div></div>' +
       '</div>' +
 
       '<div class="comic-card is-data">' +
@@ -304,8 +304,8 @@
   Modules.register({
     id: "m2",
     viewId: "view-m2",
-    topbarTitle: "M2 · 数据导入与清洗体检台",
-    topbarSubtitle: "纯本地零上传解析 · 19 项字段映射与异常隔离",
+    topbarTitle: "数据导入体检",
+    topbarSubtitle: "M2 · 纯本地零上传解析 · 19 列字段映射与异常隔离",
     onEnter: render
   });
 

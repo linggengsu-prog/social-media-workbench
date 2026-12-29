@@ -65,20 +65,20 @@
         var p = pointAt(i, lvl);
         return p.x.toFixed(1) + "," + p.y.toFixed(1);
       }).join(" ");
-      gridSvg += '<polygon points="' + pts + '" fill="' + (lvl === 1 ? "#FAF8F1" : "none") + '" stroke="#D8D2C5" stroke-width="1"/>';
+      gridSvg += '<polygon points="' + pts + '" fill="' + (lvl === 1 ? "#FAF9F5" : "none") + '" stroke="rgba(63, 78, 99, 0.1)" stroke-width="1"/>';
     });
 
     var axesSvg = "";
     var labelsSvg = "";
     dimensions.forEach(function (d, i) {
       var outer = pointAt(i, 1);
-      axesSvg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + outer.x.toFixed(1) + '" y2="' + outer.y.toFixed(1) + '" stroke="#D8D2C5" stroke-width="1" stroke-dasharray="3,3"/>';
+      axesSvg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + outer.x.toFixed(1) + '" y2="' + outer.y.toFixed(1) + '" stroke="rgba(63, 78, 99, 0.1)" stroke-width="1" stroke-dasharray="3,3"/>';
       var lp = pointAt(i, 1.24);
       var anchor = "middle";
       if (lp.x < cx - 28) anchor = "end";
       else if (lp.x > cx + 28) anchor = "start";
       labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 4).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-axis-label" font-weight="600">' + escapeHtml(d.label.replace("与泛化空间", "")) + '</text>';
-      labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 18).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-num-badge" fill="#0095E8">' + d.score + '分</text>';
+      labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 18).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-num-badge" fill="#2F8EE5">' + d.score + '分</text>';
     });
 
     var dataPts = dimensions.map(function (d, i) {
@@ -89,13 +89,13 @@
     var dotsSvg = "";
     dimensions.forEach(function (d, i) {
       var p = pointAt(i, Math.max(0.08, Math.min(1, (d.score || 0) / 100)));
-      dotsSvg += '<circle class="chart-dot" data-idx="' + i + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="5" fill="#FFD43B" stroke="#1F1D2B" stroke-width="2" style="cursor:pointer;"/>';
+      dotsSvg += '<circle class="chart-dot" data-idx="' + i + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4.2" fill="#FFFFFF" stroke="#2F8EE5" stroke-width="2.2" style="cursor:pointer;"/>';
     });
 
     container.innerHTML =
       '<svg viewBox="0 0 ' + w + ' ' + h + '" class="smw-svg-chart" role="img" aria-label="五维白盒评分雷达图">' +
       gridSvg + axesSvg +
-      '<polygon points="' + dataPts + '" fill="rgba(0, 149, 232, 0.24)" stroke="#0095E8" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<polygon points="' + dataPts + '" fill="rgba(47, 142, 229, 0.17)" stroke="#2F8EE5" stroke-width="2.2" stroke-linejoin="round"/>' +
       dotsSvg + labelsSvg +
       '</svg>';
 
@@ -153,10 +153,10 @@
     var areaPath = linePath + " L" + pts[pts.length - 1].x.toFixed(1) + "," + (padT + plotH) + " L" + pts[0].x.toFixed(1) + "," + (padT + plotH) + " Z";
 
     var dotsSvg = pts.map(function (p, i) {
-      var fill = p.d.isGolden ? "#FF4D4F" : "#0095E8";
+      var fill = p.d.isGolden ? "#E86658" : "#2F8EE5";
       return (
-        '<circle class="dur-dot" data-idx="' + i + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (p.d.isGolden ? 6 : 4.8) + '" fill="' + fill + '" stroke="#1F1D2B" stroke-width="2" style="cursor:pointer;"/>' +
-        (p.d.count > 0 ? '<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 10).toFixed(1) + '" text-anchor="middle" class="svg-num-badge" fill="#1F1D2B">' + p.d.avgCompletion + '%</text>' : '')
+        '<circle class="dur-dot" data-idx="' + i + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (p.d.isGolden ? 5.2 : 4.2) + '" fill="' + fill + '" stroke="#FFFFFF" stroke-width="2" style="cursor:pointer;"/>' +
+        (p.d.count > 0 ? '<text x="' + p.x.toFixed(1) + '" y="' + (p.y - 10).toFixed(1) + '" text-anchor="middle" class="svg-num-badge" fill="#273244">' + p.d.avgCompletion + '%</text>' : '')
       );
     }).join("");
 
@@ -227,7 +227,7 @@
     var colorMap = { high_high: "#10B981", high_low: "#F59E0B", low_high: "#3B82F6", low_low: "#EF4444" };
     var dotsSvg = pts.map(function (p, i) {
       var r = Math.max(4.2, Math.min(8.5, 3.8 + Math.sqrt((p.views || 0) / 30000)));
-      return '<circle class="quad-dot" data-idx="' + i + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (colorMap[p.quadrant] || "#64748B") + '" fill-opacity="0.88" stroke="#1F1D2B" stroke-width="1.4" style="cursor:pointer;"/>';
+      return '<circle class="quad-dot" data-idx="' + i + '" cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="' + r.toFixed(1) + '" fill="' + (colorMap[p.quadrant] || "#64748B") + '" fill-opacity="0.86" stroke="#FFFFFF" stroke-width="1.5" style="cursor:pointer;"/>';
     }).join("");
 
     var axesLabels =
@@ -316,7 +316,7 @@
     }
 
     var maxV = Math.max.apply(null, items.map(function (it) { return it.value || 0; })) || 1;
-    var colors = ["#0095E8", "#FF4D4F", "#20C997", "#FF922B", "#FF6B8B", "#FFD43B"];
+    var colors = ["#2F8EE5", "#E86F8E", "#49B886", "#E5AE3A", "#8B7CE8", "#5BB8D4"];
 
     var html = '<div class="compare-bars">';
     items.forEach(function (it, idx) {

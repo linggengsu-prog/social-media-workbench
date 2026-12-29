@@ -63,34 +63,37 @@
       return '<button type="button" class="pill-btn' + (pf === p.id ? " is-active" : "") + '" data-m1-pf="' + p.id + '">' + esc(p.label) + '</button>';
     }).join("");
 
-    var cardsHtml = filtered.length ? filtered.map(function (hs) {
-      var barColor = hs.level === "飙升" ? "#FF4D4F" : hs.level === "新晋" ? "#0095E8" : "#FFD43B";
+    var cardsHtml = filtered.length ? filtered.map(function (hs, idx) {
+      var barColor = hs.level === "飙升" ? "#E86658" : hs.level === "新晋" ? "#2F8EE5" : "#E5AE3A";
       var tagsHtml = (hs.tags || []).slice(0, 3).map(function (t) {
-        return '<span class="tag tag-cream">#' + esc(t) + '</span>';
+        return '<span class="tag">#' + esc(t) + '</span>';
       }).join("");
       return (
         '<article class="hotspot-card">' +
         '  <div class="hs-top">' +
-        '    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-        '      <span class="tag tag-blue">' + esc(pfLabel(hs.platform)) + '</span>' +
-        '      <span class="tag ' + levelTagClass(hs.level) + '">' + (hs.level === "飙升" ? "🔥 " : hs.level === "新晋" ? "✨ " : "● ") + esc(hs.level) + '</span>' +
+        '    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">' +
+        Chars.renderRibbonMedal(hs.heatScore, hs.level === "飙升" ? 0 : hs.level === "新晋" ? 1 : 2) +
+        '      <div style="min-width:0;flex:1;">' +
+        '        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:4px;">' +
+        '          <span class="tag tag-blue">' + esc(pfLabel(hs.platform)) + '</span>' +
+        '          <span class="tag ' + levelTagClass(hs.level) + '">' + esc(hs.level) + '</span>' +
+        '          <span class="tag">' + esc(hs.lifecycle || "爬坡期") + '</span>' +
+        '        </div>' +
+        '      </div>' +
         '    </div>' +
-        '    <span class="tag">' + esc(hs.lifecycle || "爬坡期") + '</span>' +
         '  </div>' +
         '  <h3 class="hs-title">' + esc(hs.title) + '</h3>' +
         '  <div class="hs-heat-row">' +
         '    <div class="energy-bar" style="flex:1;">' +
         '      <div class="energy-fill" style="width:' + Math.max(8, Math.min(100, hs.heatScore)) + '%;background-color:' + barColor + ';"></div>' +
         '    </div>' +
-        '    <span class="hs-heat-num tabular-nums">' + hs.heatScore + '</span>' +
+        '    <span class="tabular-nums" style="font-weight:700;font-size:12px;color:var(--ink-2);">' + hs.heatScore + '</span>' +
         '  </div>' +
         '  <div style="display:flex;gap:5px;flex-wrap:wrap;">' + tagsHtml + '</div>' +
         '  <div class="hs-angle"><strong>切入方向：</strong>' + esc(hs.angleHint) + '</div>' +
         '  <div class="hs-foot">' +
-        '    <span style="font-size:11.5px;color:var(--ink-muted);">赛道：' + esc(hs.niche || "综合") + '</span>' +
-        '    <button type="button" class="btn btn-door btn-sm" data-send-hs="' + esc(hs.id) + '">' +
-        Chars.renderAvatar("doraemon-door", { size: 17 }) + ' 一键带入 M5 发散' +
-        '    </button>' +
+        '    <span style="font-size:11.5px;color:var(--ink-3);">赛道：' + esc(hs.niche || "综合") + '</span>' +
+        '    <button type="button" class="btn btn-door btn-sm" data-send-hs="' + esc(hs.id) + '">一键带入 M5 发散</button>' +
         '  </div>' +
         '</article>'
       );
@@ -113,7 +116,7 @@
 
       '<div class="comic-card is-flat" style="margin-bottom:16px;">' +
       '  <div class="toolbar-row" style="margin-bottom:12px;">' +
-      '    <div class="toolbar-group">' + pfPills + '</div>' +
+      '    <div class="seg-tabs">' + pfPills + '</div>' +
       '    <div class="toolbar-group">' +
       '      <select id="m1SortSelect" class="select" aria-label="热点排序方式">' +
       '        <option value="heat"' + (localState.sortBy === "heat" ? " selected" : "") + '>按热度分降序</option>' +
@@ -212,8 +215,8 @@
   Modules.register({
     id: "m1",
     viewId: "view-m1",
-    topbarTitle: "M1 · 社媒热点灵感池",
-    topbarSubtitle: "纯前端卡片版 · 预留实时热榜接口槽位",
+    topbarTitle: "热点灵感池",
+    topbarSubtitle: "M1 · 纯前端卡片版 · 预留实时热榜接口槽位",
     onEnter: function (el) {
       localState.platform = Store.getState().globalPlatform;
       render(el);
