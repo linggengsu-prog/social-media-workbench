@@ -20,8 +20,76 @@
     selectedAccount: null,
     selectedWorkId: null,
     workSort: "completion", // completion | views
-    showEvidence: false
+    showEvidence: false,
+    urlInput: "",
+    showExtraInputs: false,
+    customTitle: "",
+    durationSec: "",
+    scriptText: "",
+    likes: "",
+    comments: "",
+    collects: "",
+    shares: "",
+    urlResult: null
   };
+
+  function buildAnalyzeResultHtml(res) {
+    if (!res) return "";
+    if (!res.ok) {
+      return '<div class="notice-banner" style="margin-top:12px;margin-bottom:0;"><strong>提示：</strong>' + esc(res.error || "请输入有效链接") + '</div>';
+    }
+    var pfTag = '<span class="tag tag-blue">' + esc(res.platformLabel) + (res.parsed && res.parsed.workId ? " · " + esc(res.parsed.workId) : "") + '</span>';
+    var modeTag = res.mode === "demo_matched"
+      ? '<span class="tag tag-mint">' + esc(res.modeBadge) + '</span>'
+      : '<span class="tag tag-cream">' + esc(res.modeBadge) + '</span>';
+    var hookTag = '<span class="tag tag-pink">' + esc(res.hookInfo.type) + '</span>';
+    var durTag = '<span class="tag">' + esc(res.goldenDuration) + '</span>';
+    var tagsHtml = (res.tags || []).slice(0, 4).map(function (t) { return '<span class="tag">#' + esc(t) + '</span>'; }).join("");
+
+    var metricsHtml = "";
+    if (res.mode === "demo_matched" && res.metrics) {
+      metricsHtml =
+        '<div class="m3-res-metrics">' +
+        '  <div class="m3-rm-item"><span>播放量</span><strong class="tabular-nums">' + Number(res.metrics.views).toLocaleString() + '</strong></div>' +
+        '  <div class="m3-rm-item"><span>完播率</span><strong class="tabular-nums" style="color:var(--blue-text);">' + res.metrics.completionRate + '%</strong></div>' +
+        '  <div class="m3-rm-item"><span>前 3 秒留存</span><strong class="tabular-nums">' + res.metrics.retention3s + '%</strong></div>' +
+        '  <div class="m3-rm-item"><span>单条涨粉</span><strong class="tabular-nums" style="color:var(--mint-text);">+' + Number(res.metrics.followerGain).toLocaleString() + '</strong></div>' +
+        '</div>';
+    }
+
+    var ibHtml = res.interactionBreakdown ? (
+      '<div style="margin-top:8px;">' +
+      '  <div style="font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:4px;">互动触发占比（点赞 / 评论 / 收藏 / 转发）</div>' +
+      '  <div class="stacked-bar">' +
+      '    <div class="stacked-seg" style="width:' + res.interactionBreakdown.likePct + '%;background:#0095E8;"></div>' +
+      '    <div class="stacked-seg" style="width:' + res.interactionBreakdown.commentPct + '%;background:#FF4D4F;"></div>' +
+      '    <div class="stacked-seg" style="width:' + res.interactionBreakdown.collectPct + '%;background:#20C997;"></div>' +
+      '    <div class="stacked-seg" style="width:' + res.interactionBreakdown.sharePct + '%;background:#FF922B;"></div>' +
+      '  </div>' +
+      '  <div class="tabular-nums" style="font-size:11px;color:var(--ink-3);margin-top:4px;">点赞 ' + res.interactionBreakdown.likePct + '% · 评论 ' + res.interactionBreakdown.commentPct + '% · 收藏 ' + res.interactionBreakdown.collectPct + '% · 转发 ' + res.interactionBreakdown.sharePct + '%</div>' +
+      '</div>'
+    ) : "";
+
+    var beatsHtml = (res.beatOutline || []).map(function (b, idx) {
+      return '<div class="m3-beat-card"><span class="m3-beat-num">STEP ' + (idx + 1) + '</span><div>' + esc(b) + '</div></div>';
+    }).join("");
+
+    return (
+      '<div class="m3-analyze-result">' +
+      '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+      '    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' + pfTag + modeTag + hookTag + durTag + '</div>' +
+      '    <button type="button" id="btnM3AnalyzerSendM5" class="btn btn-door btn-sm">' + Chars.renderIcon("send", { size: 13 }) + '<span>转入 M5 仿写发散</span></button>' +
+      '  </div>' +
+      '  <h4 style="font-size:15px;font-weight:800;color:var(--ink);line-height:1.4;">' + esc(res.title) + '</h4>' +
+      (tagsHtml ? '<div style="display:flex;gap:5px;flex-wrap:wrap;">' + tagsHtml + '</div>' : '') +
+      metricsHtml +
+      ibHtml +
+      '  <div class="m3-formula-box"><strong>可复用爆款结构公式：</strong>' + esc(res.formula) + '</div>' +
+      '  <div class="m3-beat-grid">' + beatsHtml + '</div>' +
+      '  <div class="m3-boundary-note">' + Chars.renderIcon("info", { size: 14 }) + '<span><strong>数据边界说明：</strong>' + esc(res.boundaryNote) + '</span></div>' +
+      '</div>'
+    );
+  }
 
   function esc(s) {
     return String(s === undefined || s === null ? "" : s)
@@ -210,8 +278,42 @@
     ) : "";
 
     var pfTabs = global.SMW_APP && global.SMW_APP.buildPlatformTabsHtml ? global.SMW_APP.buildPlatformTabsHtml(Store.getState().globalPlatform, "data-m3-pf") : "";
+    var analyzer = global.SMW_VideoAnalyzer;
+    var demoChipsHtml = analyzer && analyzer.DEMO_LINKS ? analyzer.DEMO_LINKS.map(function (d) {
+      return '<button type="button" class="m3-demo-chip" data-demo-url="' + esc(d.url) + '">' + esc(d.label) + '</button>';
+    }).join("") : "";
+
+    var analyzerCardHtml =
+      '<section class="m3-analyzer-card">' +
+      '  <div class="m3-analyzer-head">' +
+      '    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+      Chars.renderAvatar("doraemon-bell", { size: 28, alt: "视频解析" }) +
+      '      <h3 style="font-size:15.5px;font-weight:800;color:var(--ink);">视频链接即时分析台（现场演示）</h3>' +
+      '      <span class="tag tag-blue">支持链接 / App 分享口令</span>' +
+      '    </div>' +
+      '    <button type="button" id="btnToggleM3Extra" class="text-link-btn">' + (localState.showExtraInputs ? "收起补填项 ▲" : "+ 补填公开互动 / 口播字幕（可选）") + '</button>' +
+      '  </div>' +
+      '  <div class="m3-analyzer-row">' +
+      '    <input type="text" id="m3VideoUrlInput" class="input" value="' + esc(localState.urlInput) + '" placeholder="粘贴抖音 / 小红书 / B站 / 微博视频链接或分享口令（例如：复制打开抖音【...】 https://v.douyin.com/...）" aria-label="视频链接或分享口令" />' +
+      '    <button type="button" id="btnM3AnalyzeVideo" class="btn btn-primary btn-sm">' + Chars.renderIcon("spark", { size: 14 }) + '<span>立即分析</span></button>' +
+      '  </div>' +
+      '  <div class="m3-demo-chips">' +
+      '    <span style="font-size:11.5px;color:var(--ink-3);font-weight:600;">现场一键试测：</span>' + demoChipsHtml +
+      '  </div>' +
+      '  <div id="m3ExtraInputsWrap" class="m3-extra-grid"' + (localState.showExtraInputs ? "" : " hidden") + '>' +
+      '    <input type="text" id="m3ExtraTitle" class="input" value="' + esc(localState.customTitle) + '" placeholder="自定义标题（可选，覆盖自动提取）" />' +
+      '    <input type="number" id="m3ExtraDur" class="input tabular-nums" value="' + esc(localState.durationSec) + '" placeholder="时长秒数" min="1" />' +
+      '    <input type="number" id="m3ExtraLikes" class="input tabular-nums" value="' + esc(localState.likes) + '" placeholder="点赞数" min="0" />' +
+      '    <input type="number" id="m3ExtraComments" class="input tabular-nums" value="' + esc(localState.comments) + '" placeholder="评论数" min="0" />' +
+      '    <input type="number" id="m3ExtraCollects" class="input tabular-nums" value="' + esc(localState.collects) + '" placeholder="收藏数" min="0" />' +
+      '    <input type="number" id="m3ExtraShares" class="input tabular-nums" value="' + esc(localState.shares) + '" placeholder="转发数" min="0" />' +
+      '    <textarea id="m3ExtraScript" class="textarea" style="grid-column:1/-1;min-height:60px;" placeholder="可选粘贴视频口播文案或字幕，将自动拆解首句钩子、中段论据与结尾引导...">' + esc(localState.scriptText) + '</textarea>' +
+      '  </div>' +
+      '  <div id="m3AnalyzeResultSlot">' + buildAnalyzeResultHtml(localState.urlResult) + '</div>' +
+      '</section>';
 
     container.innerHTML =
+      analyzerCardHtml +
       '<div class="toolbar-row" style="margin-bottom:14px;">' +
       '  <span style="font-size:13px;color:var(--ink-2);">基于白盒确定性公式评估账号稳定性与转化效率，判断「垂直深耕单号」还是「1 主号 + N 矩阵赛马」。</span>' +
       pfTabs +
@@ -287,6 +389,115 @@
         Modules.switchTo("m5");
         global.SMW_APP.toast("任意门已将该爆款送至 M5 仿写发散", "ok");
       });
+    }
+
+    // -------------------- 视频链接即时分析台事件 --------------------
+    function bindResultSendBtn() {
+      var resSendBtn = container.querySelector("#btnM3AnalyzerSendM5");
+      if (!resSendBtn || !localState.urlResult || !localState.urlResult.ok) return;
+      resSendBtn.addEventListener("click", function () {
+        var r = localState.urlResult;
+        if (r.matchedWorkId) {
+          Store.sendWorkToM5(r.matchedWorkId);
+        } else {
+          var created = Store.addHotspot({
+            platform: r.parsed.platform === "unknown" ? "douyin" : r.parsed.platform,
+            title: r.title,
+            heatScore: 84,
+            level: "新晋",
+            niche: "综合",
+            angleHint: r.formula,
+            tags: r.tags && r.tags.length ? r.tags : ["链接解析"],
+            hookScript: r.scriptBeats ? r.scriptBeats.opening : "",
+            beatOutline: r.beatOutline,
+            origin: "manual"
+          });
+          if (created) Store.sendHotspotToM5(created.id);
+        }
+        Modules.switchTo("m5");
+        global.SMW_APP.toast("已将该视频拆解结果送入 M5 仿写发散", "ok");
+      });
+    }
+
+    function runAnalyzerNow() {
+      if (!global.SMW_VideoAnalyzer) return;
+      var urlEl = container.querySelector("#m3VideoUrlInput");
+      localState.urlInput = urlEl ? urlEl.value : "";
+      var tEl = container.querySelector("#m3ExtraTitle");
+      var dEl = container.querySelector("#m3ExtraDur");
+      var sEl = container.querySelector("#m3ExtraScript");
+      var lEl = container.querySelector("#m3ExtraLikes");
+      var cEl = container.querySelector("#m3ExtraComments");
+      var colEl = container.querySelector("#m3ExtraCollects");
+      var shEl = container.querySelector("#m3ExtraShares");
+      if (tEl) localState.customTitle = tEl.value;
+      if (dEl) localState.durationSec = dEl.value;
+      if (sEl) localState.scriptText = sEl.value;
+      if (lEl) localState.likes = lEl.value;
+      if (cEl) localState.comments = cEl.value;
+      if (colEl) localState.collects = colEl.value;
+      if (shEl) localState.shares = shEl.value;
+
+      localState.urlResult = global.SMW_VideoAnalyzer.analyzeVideo({
+        urlOrText: localState.urlInput,
+        customTitle: localState.customTitle,
+        durationSec: localState.durationSec,
+        scriptText: localState.scriptText,
+        metrics: {
+          likes: localState.likes,
+          comments: localState.comments,
+          collects: localState.collects,
+          shares: localState.shares
+        }
+      });
+      var slotEl = container.querySelector("#m3AnalyzeResultSlot");
+      if (slotEl) slotEl.innerHTML = buildAnalyzeResultHtml(localState.urlResult);
+      bindResultSendBtn();
+      if (localState.urlResult && localState.urlResult.ok) {
+        global.SMW_APP.toast("解析完成：" + localState.urlResult.modeBadge, "ok");
+      }
+    }
+
+    var analyzeBtn = container.querySelector("#btnM3AnalyzeVideo");
+    if (analyzeBtn) analyzeBtn.addEventListener("click", runAnalyzerNow);
+
+    var urlInputEl = container.querySelector("#m3VideoUrlInput");
+    if (urlInputEl) {
+      urlInputEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runAnalyzerNow();
+        }
+      });
+    }
+
+    var extraBtn = container.querySelector("#btnToggleM3Extra");
+    if (extraBtn) {
+      extraBtn.addEventListener("click", function () {
+        localState.showExtraInputs = !localState.showExtraInputs;
+        var extraWrap = container.querySelector("#m3ExtraInputsWrap");
+        if (extraWrap) extraWrap.hidden = !localState.showExtraInputs;
+        extraBtn.textContent = localState.showExtraInputs ? "收起补填项 ▲" : "+ 补填公开互动 / 口播字幕（可选）";
+      });
+    }
+
+    container.querySelectorAll("[data-demo-url]").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        var u = chip.getAttribute("data-demo-url");
+        var inp = container.querySelector("#m3VideoUrlInput");
+        if (inp) inp.value = u;
+        localState.urlInput = u;
+        localState.customTitle = "";
+        localState.scriptText = "";
+        runAnalyzerNow();
+      });
+    });
+
+    bindResultSendBtn();
+
+    if (global.SMW_M3_FOCUS_ANALYZER && urlInputEl) {
+      global.SMW_M3_FOCUS_ANALYZER = false;
+      setTimeout(function () { urlInputEl.focus(); }, 60);
     }
   }
 

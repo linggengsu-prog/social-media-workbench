@@ -103,6 +103,7 @@
       '    <p class="m0-hero-desc">无需后端、数据不出本机。只需按下方 4 步走通：导入表格体检 → 白盒判定垂直还是矩阵 → 定位黄金完播时段 → 人工复核后一键导出排期表。</p>' +
       '    <div class="m0-hero-actions">' +
       '      <button type="button" class="btn btn-primary" id="btnM0GoM3">进入核心决策台（M3）</button>' +
+      '      <button type="button" class="btn btn-blue" id="btnM0TryVideoLink">贴链接测视频</button>' +
       '      <button type="button" class="btn btn-cream" id="btnM0OpenSelfTest">查看规则自检（' + esc(testText) + '）</button>' +
       '    </div>' +
       '  </div>' +
@@ -191,6 +192,13 @@
       '</section>';
 
     container.querySelector("#btnM0GoM3").addEventListener("click", function () { Modules.switchTo("m3"); });
+    var tryLinkBtn = container.querySelector("#btnM0TryVideoLink");
+    if (tryLinkBtn) {
+      tryLinkBtn.addEventListener("click", function () {
+        global.SMW_M3_FOCUS_ANALYZER = true;
+        Modules.switchTo("m3");
+      });
+    }
     container.querySelector("#btnM0GoM4").addEventListener("click", function () { Modules.switchTo("m4"); });
     container.querySelector("#btnM0GoM1").addEventListener("click", function () { Modules.switchTo("m1"); });
     container.querySelector("#btnM0OpenSelfTest").addEventListener("click", function () {

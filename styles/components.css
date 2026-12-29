@@ -1562,6 +1562,300 @@
   color: #B4382A;
 }
 
+/* M1 v3.1 赛道分类导航 / 精选减负 / 详情抽屉 */
+.m1-niche-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed rgba(99, 121, 148, 0.28);
+}
+
+.m1-niche-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.m1-niche-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(99, 121, 148, 0.32);
+  background: #F7F9FC;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.m1-niche-pill:hover {
+  background: #EDF5FF;
+  border-color: #6DA8E2;
+  color: var(--blue-text);
+}
+
+.m1-niche-pill.is-active {
+  background: #2F8EE5;
+  border-color: #2678C4;
+  color: #FFFFFF;
+}
+
+.m1-niche-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(99, 121, 148, 0.14);
+  color: var(--ink-2);
+}
+
+.m1-niche-pill.is-active .m1-niche-cnt {
+  background: rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+.m1-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.m1-compact-selects {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.m1-quick-wrap {
+  padding-top: 12px;
+  border-top: 1px dashed rgba(99, 121, 148, 0.3);
+}
+
+.m1-summary-text {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 39px;
+}
+
+.hotspot-card[data-open-hs-card] {
+  cursor: pointer;
+}
+
+.m1-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.m1-detail-section {
+  background: #F8FAFC;
+  border: 1px solid #E4E9F0;
+  border-radius: 12px;
+  padding: 11px 13px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.m1-detail-section.is-highlight {
+  background: #FFFDF0;
+  border: 1.3px dashed #DFB955;
+}
+
+.m1-detail-section.is-warn {
+  background: #FFF6F4;
+  border-color: #F2C3BB;
+}
+
+.m1-detail-head {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+
+.m1-beat-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.m1-beat-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* M3 视频链接即时分析台 */
+.m3-analyzer-card {
+  background: linear-gradient(125deg, #FFFFFF 0%, #F4FAFF 62%, #E8F4FF 100%);
+  border: 1.5px solid #6F88A6;
+  border-radius: 16px;
+  box-shadow: var(--shadow-card-sm);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m3-analyzer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.m3-analyzer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m3-analyzer-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.m3-demo-chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.m3-demo-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.3px solid rgba(47, 142, 229, 0.36);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--blue-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.m3-demo-chip:hover {
+  background: #E2F1FF;
+  border-color: var(--blue);
+}
+
+.m3-extra-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(99, 121, 148, 0.3);
+}
+
+.m3-analyze-result {
+  background: #FFFFFF;
+  border: 1.5px solid #96B5D5;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.m3-res-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m3-rm-item {
+  background: #F6F9FD;
+  border: 1px solid #E2EAF3;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.m3-rm-item span {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.m3-rm-item strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.m3-formula-box {
+  background: #FFFDF0;
+  border: 1.3px dashed #DFB955;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.m3-beat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m3-beat-card {
+  background: #F8FAFC;
+  border: 1px solid #E4E9F0;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.m3-beat-num {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--blue-text);
+  letter-spacing: 0.04em;
+}
+
+.m3-boundary-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  background: #F5F7FA;
+  border-radius: 8px;
+  padding: 7px 10px;
+  line-height: 1.5;
+}
+
 /* -------------------- M2 四次元口袋上传与体检 -------------------- */
 .dropzone {
   border: 2px dashed var(--blue-border);
@@ -2223,6 +2517,11 @@
   .m0-hero, .m1-hero { padding: 18px 16px; }
   .m0-hero-title, .m1-hero-title { font-size: 19px; }
   .m1-filter-right, .m1-search-box, .m1-search-input { width: 100%; }
+  .m1-compact-selects { width: 100%; }
+  .m1-compact-selects .select { flex: 1; min-width: 92px; }
+  .m3-analyzer-row { flex-direction: column; align-items: stretch; }
+  .m3-extra-grid, .m3-beat-grid { grid-template-columns: 1fr; }
+  .m3-res-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .m0-sample-row { grid-template-columns: 54px minmax(0, 1fr) 62px; }
   .m0-sample-row .hide-mob-col { display: none; }
   .hide-mobile { display: none; }

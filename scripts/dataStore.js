@@ -144,9 +144,34 @@
     return fallbackArr;
   }
 
+  function enrichHotspot(h) {
+    if (!h) return null;
+    var title = String(h.title || "未命名灵感").trim();
+    var niche = String(h.niche || "综合").trim() || "综合";
+    var angle = String(h.angleHint || "建议先做强画面对比或 3 条干货清单快速测试前 3 秒留存").trim();
+    var pfMap = { douyin: "抖音", xiaohongshu: "小红书", bilibili: "B站", weibo: "微博" };
+    var pfName = pfMap[h.platform] || "社媒平台";
+    var level = normalizeHotspotLevel(h.level);
+    var beats = Array.isArray(h.beatOutline) && h.beatOutline.length
+      ? h.beatOutline.slice()
+      : [
+          "0-3s 开场：直接围绕「" + title.slice(0, 18) + "」抛出反差画面或痛点提问",
+          "4-25s 展开：按「" + angle.slice(0, 32) + "」拆解 2–3 个可直接照做的具体动作",
+          "结尾转化：定格核心结论卡片方便截屏，引导「收藏备用 + 评论互动」"
+        ];
+    return Object.assign({}, h, {
+      niche: niche,
+      summary: String(h.summary || "").trim() || ("该选题在" + pfName + "「" + niche + "」赛道处于" + (h.lifecycle || "爬坡期") + "（热度 " + (h.heatScore || 80) + "，" + level + "），适合用轻量化对比或清单结构快速跟进测试完播。"),
+      targetAudience: String(h.targetAudience || "").trim() || ("关注「" + niche + "」的内容消费者，偏好直观前后对比、低门槛可抄作业的实用内容。"),
+      hookScript: String(h.hookScript || "").trim() || ("还在纠结「" + title.slice(0, 22) + "」？先别急着盲目试错，看完这 30 秒直接套用！"),
+      beatOutline: beats,
+      pitfalls: String(h.pitfalls || "").trim() || "前 3 秒切忌空泛寒暄；避免一页塞入超过 3 个重点，手机端文字务必精简放大。"
+    });
+  }
+
   function addHotspot(item) {
     if (!item || !String(item.title || "").trim()) return null;
-    var hs = {
+    var hs = enrichHotspot({
       id: item.id || ("HS-U-" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 100)),
       platform: normalizePlatformId(item.platform || "douyin"),
       level: normalizeHotspotLevel(item.level),
@@ -156,8 +181,13 @@
       niche: String(item.niche || "综合").trim() || "综合",
       angleHint: String(item.angleHint || "").trim() || "建议先做强画面对比或 3 条干货清单快速测试前 3 秒留存",
       tags: normalizeHotspotTags(item.tags, ["今日速记"]),
+      summary: item.summary,
+      targetAudience: item.targetAudience,
+      hookScript: item.hookScript,
+      beatOutline: item.beatOutline,
+      pitfalls: item.pitfalls,
       origin: item.origin || "manual"
-    };
+    });
     state.hotspots.unshift(hs);
     state.snapshotTime = formatNow() + "（含手动速记）";
     emit("hotspots");
@@ -187,7 +217,7 @@
         return;
       }
       existingTitles[key] = true;
-      state.hotspots.unshift({
+      state.hotspots.unshift(enrichHotspot({
         id: raw.id || ("HS-J-" + (Date.now() + added).toString(36).toUpperCase()),
         platform: pf,
         level: normalizeHotspotLevel(raw.level),
@@ -197,8 +227,13 @@
         niche: String(raw.niche || "综合").trim() || "综合",
         angleHint: String(raw.angleHint || "").trim() || "导入热点，建议结合账号历史高完播结构改写切入",
         tags: normalizeHotspotTags(raw.tags, ["JSON导入"]),
+        summary: raw.summary,
+        targetAudience: raw.targetAudience,
+        hookScript: raw.hookScript,
+        beatOutline: raw.beatOutline,
+        pitfalls: raw.pitfalls,
         origin: originTag || "json"
-      });
+      }));
       added++;
     });
     state.lastHotspotImport = {
@@ -249,16 +284,22 @@
       source: state.snapshotTime || "脱敏示例",
       total: state.hotspots.length,
       hotspots: state.hotspots.map(function (h) {
+        var eh = enrichHotspot(h);
         return {
-          id: h.id,
-          platform: h.platform,
-          level: h.level,
-          heatScore: h.heatScore,
-          title: h.title,
-          lifecycle: h.lifecycle,
-          niche: h.niche,
-          angleHint: h.angleHint,
-          tags: Array.isArray(h.tags) ? h.tags.slice() : []
+          id: eh.id,
+          platform: eh.platform,
+          level: eh.level,
+          heatScore: eh.heatScore,
+          title: eh.title,
+          lifecycle: eh.lifecycle,
+          niche: eh.niche,
+          angleHint: eh.angleHint,
+          tags: Array.isArray(eh.tags) ? eh.tags.slice() : [],
+          summary: eh.summary,
+          targetAudience: eh.targetAudience,
+          hookScript: eh.hookScript,
+          beatOutline: eh.beatOutline,
+          pitfalls: eh.pitfalls
         };
       })
     };
@@ -424,6 +465,7 @@
     setGlobalPlatform: setGlobalPlatform,
     getFilteredWorks: getFilteredWorks,
     addHotspot: addHotspot,
+    enrichHotspot: enrichHotspot,
     importHotspots: importHotspots,
     removeHotspot: removeHotspot,
     resetHotspotsToDemo: resetHotspotsToDemo,

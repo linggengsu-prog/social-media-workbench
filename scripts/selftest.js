@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-23（23 项确定性断言）。
+   当前基线：T-01 ~ T-26（26 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -456,6 +456,89 @@
             hasHero && hasKpi && hasSearch && hasForm && cardCount >= 1 && fileHidden,
             "M1 视图含手账头卡、四格指标带、无失焦搜索框、速记表单、" + cardCount + " 张热点卡且文件输入框安全隐藏。",
             "M1 结构异常：hero=" + hasHero + ", kpi=" + hasKpi + ", search=" + hasSearch + ", form=" + hasForm + ", cards=" + cardCount + ", fileHidden=" + fileHidden
+          );
+        }
+      },
+      {
+        id: "T-24",
+        name: "M1 赛道分类、14 条热点详案完整度与详案抽屉开合校验",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var m1El = document.getElementById("view-m1");
+          var m1Def = global.SMW_Modules.list().find(function (m) { return m.id === "m1"; });
+          if (m1Def && m1El) m1Def.onEnter(m1El);
+
+          var nicheBtns = m1El ? m1El.querySelectorAll("[data-m1-niche]").length : 0;
+          var allEnriched = (S.hotspots || []).every(function (h) {
+            var eh = Store.enrichHotspot(h);
+            return Boolean(eh.summary && eh.targetAudience && eh.hookScript && Array.isArray(eh.beatOutline) && eh.beatOutline.length === 3 && eh.pitfalls);
+          });
+          var firstOpenBtn = m1El ? m1El.querySelector("[data-open-hs]") : null;
+          if (firstOpenBtn) firstOpenBtn.click();
+          var mask = m1El ? m1El.querySelector("#m1DetailDrawerMask") : null;
+          var openedOk = Boolean(mask && !mask.hidden && m1El.querySelector("#m1HookScriptText"));
+          var closeBtn = m1El ? m1El.querySelector("#btnCloseM1Drawer") : null;
+          if (closeBtn) closeBtn.click();
+          var closedOk = Boolean(mask && mask.hidden);
+          var cardSliceCount = m1El ? m1El.querySelectorAll(".hotspot-card").length : 0;
+
+          if (prevId && prevId !== "m1") global.SMW_Modules.switchTo(prevId);
+          return assert(
+            nicheBtns >= 4 && allEnriched && openedOk && closedOk && cardSliceCount <= 6,
+            "赛道分类(" + nicheBtns + ")、精选前" + cardSliceCount + "张减负、全部热点详案字段齐全及抽屉开合校验通过。",
+            "详案/分类异常：nicheBtns=" + nicheBtns + ", allEnriched=" + allEnriched + ", opened=" + openedOk + ", closed=" + closedOk + ", cards=" + cardSliceCount
+          );
+        }
+      },
+      {
+        id: "T-25",
+        name: "SMW_VideoAnalyzer 链接/口令解析与零虚构数据边界校验",
+        run: function () {
+          var VA = global.SMW_VideoAnalyzer;
+          if (!VA) return assert(false, "", "SMW_VideoAnalyzer 未加载");
+          var pDy = VA.parseVideoLink("7.48 复制打开抖音，看看【为什么你的PPT总被说没重点】 https://v.douyin.com/iY8x9kQ/ #职场提效 #PPT");
+          var pBv = VA.parseVideoLink("https://www.bilibili.com/video/BV1xx411c7mD");
+          var rDemo = VA.analyzeVideo({ urlOrText: VA.DEMO_LINKS[0].url });
+          var rExt = VA.analyzeVideo({ urlOrText: "https://www.douyin.com/video/9999999999 【测试真实外部标题】 #测试" });
+          var ok = pDy.platform === "douyin" && pDy.extractedTitle.indexOf("PPT") >= 0 && pDy.extractedTags.length === 2 &&
+            pBv.platform === "bilibili" && pBv.workId === "BV1xx411c7mD" &&
+            rDemo.ok && rDemo.mode === "demo_matched" && rDemo.hasMetrics === true &&
+            rExt.ok && rExt.mode === "live_link_parsed" && rExt.hasMetrics === false && rExt.metrics === null;
+          return assert(
+            ok,
+            "抖音口令/B站 BV 号精准识别，内置演示映射完整数据，外部链接不编造虚假播放/完播数。",
+            "解析异常：pDy=" + pDy.platform + "/" + pDy.extractedTags.length + ", pBv=" + pBv.workId + ", demo=" + rDemo.mode + ", extMetrics=" + rExt.hasMetrics
+          );
+        }
+      },
+      {
+        id: "T-26",
+        name: "M3 视频链接即时分析台 DOM 渲染与现场触发报告校验",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var m3El = document.getElementById("view-m3");
+          var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
+          if (m3Def && m3El) m3Def.onEnter(m3El);
+
+          var inp = m3El ? m3El.querySelector("#m3VideoUrlInput") : null;
+          var btn = m3El ? m3El.querySelector("#btnM3AnalyzeVideo") : null;
+          var slot = m3El ? m3El.querySelector("#m3AnalyzeResultSlot") : null;
+          var demoChips = m3El ? m3El.querySelectorAll("[data-demo-url]").length : 0;
+          if (inp && btn && global.SMW_VideoAnalyzer) {
+            inp.value = global.SMW_VideoAnalyzer.DEMO_LINKS[1].url;
+            btn.click();
+          }
+          var hasFormula = Boolean(slot && slot.querySelector(".m3-formula-box"));
+          var hasBeats = slot ? slot.querySelectorAll(".m3-beat-card").length : 0;
+          var hookPill = slot ? slot.querySelector(".tag-pink") : null;
+          var formulaEl = slot ? slot.querySelector(".m3-formula-box") : null;
+          var hookConsistent = Boolean(hookPill && formulaEl && formulaEl.textContent.indexOf(hookPill.textContent.trim()) >= 0);
+
+          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
+          return assert(
+            Boolean(inp && btn && demoChips === 3 && hasFormula && hasBeats === 3 && hookConsistent),
+            "M3 分析台含 3 枚示例胶囊，点击立即分析后渲染出一致的钩子标签、爆款结构公式与 3 步复刻分镜。",
+            "分析台异常：demoChips=" + demoChips + ", hasFormula=" + hasFormula + ", beats=" + hasBeats + ", hookConsistent=" + hookConsistent
           );
         }
       }
