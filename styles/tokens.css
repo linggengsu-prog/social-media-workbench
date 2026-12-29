@@ -48,10 +48,10 @@
   --c-ok-bg: #EBFBF3;
   --c-ok-text: #1F7A52;
 
-  /* 圆润手账字体栈 */
-  --font-display: "M PLUS Rounded 1c", "Fredoka", "YouYuan", "Hiragino Maru Gothic ProN", "Noto Sans SC", "PingFang SC", sans-serif;
-  --font-body: "M PLUS Rounded 1c", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-mono: "M PLUS Rounded 1c", "Fredoka", "IBM Plex Mono", monospace;
+  /* 统一字体栈：Fredoka（仅拉丁字母与数字圆体）+ Noto Sans SC（全量简体中文统一字形字重，杜绝混排跳字） */
+  --font-display: "Fredoka", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "Fredoka", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Fredoka", "Noto Sans SC", monospace;
 
   /* 圆角与柔和细描边 */
   --radius-card: 16px;

@@ -50,7 +50,7 @@
     }).slice(0, 3);
 
     var topHotspots = hotspots.slice(0, 3);
-    var testText = (global.SMW_APP && global.SMW_APP.lastSelfTestSummary) || "18/18 通过";
+    var testText = (global.SMW_APP && global.SMW_APP.lastSelfTestSummary) || "20/20 通过";
 
     var samplesHtml = topWorks.map(function (w) {
       var essence = Strategy.extractWorkEssence(w, works);
@@ -83,9 +83,21 @@
     }).join("");
 
     container.innerHTML =
-      '<!-- 欢迎横幅 -->' +
+      '<!-- 欢迎横幅（全幅嵌入式天空渐变 + 手绘白云层 + 无缝羽化插画 + 破框和纸胶带） -->' +
       '<section class="m0-hero">' +
       '  <span class="washi-tape is-blue" aria-hidden="true"></span>' +
+      '  <div class="m0-hero-bg" aria-hidden="true">' +
+      '    <svg class="m0-hero-clouds" viewBox="0 0 1160 210" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '      <path d="M-20 185C8 148 56 144 86 168C118 134 176 140 198 176C228 158 272 166 286 196H-20V185Z" fill="rgba(255,255,255,0.68)"/>' +
+      '      <path d="M360 215C382 156 446 144 486 172C510 118 588 104 636 148C676 126 738 142 758 188C788 170 834 180 850 215H360Z" fill="rgba(255,255,255,0.88)" stroke="rgba(125,175,218,0.34)" stroke-width="1.6"/>' +
+      '      <path d="M476 42C492 22 528 20 546 38C568 18 614 22 628 48C648 44 670 56 672 74H454C456 58 466 48 476 42Z" fill="rgba(255,255,255,0.82)" stroke="rgba(125,175,218,0.28)" stroke-width="1.4"/>' +
+      '      <path d="M726 30C742 12 778 12 794 28C814 14 848 18 860 40H708C710 34 718 30 726 30Z" fill="rgba(255,255,255,0.72)"/>' +
+      '      <path d="M910 215C935 162 1002 146 1054 174C1086 128 1142 126 1185 156V215H910Z" fill="rgba(255,255,255,0.82)"/>' +
+      '    </svg>' +
+      '    <div class="m0-hero-art">' +
+      '      <img src="assets/characters/hero-banner.png" alt="哆啦A梦、大雄与伙伴欢呼插画" />' +
+      '    </div>' +
+      '  </div>' +
       '  <div class="m0-hero-content">' +
       '    <h2 class="m0-hero-title">把社媒数据变成「该做什么号 + 下周拍什么题」</h2>' +
       '    <p class="m0-hero-desc">无需后端、数据不出本机。只需按下方 4 步走通：导入表格体检 → 白盒判定垂直还是矩阵 → 定位黄金完播时段 → 人工复核后一键导出排期表。</p>' +
@@ -93,9 +105,6 @@
       '      <button type="button" class="btn btn-primary" id="btnM0GoM3">进入核心决策台（M3）</button>' +
       '      <button type="button" class="btn btn-cream" id="btnM0OpenSelfTest">查看规则自检（' + esc(testText) + '）</button>' +
       '    </div>' +
-      '  </div>' +
-      '  <div class="m0-hero-art">' +
-      '    <img src="assets/characters/hero-banner.png" alt="哆啦A梦、大雄与伙伴欢呼插画" />' +
       '  </div>' +
       '</section>' +
 

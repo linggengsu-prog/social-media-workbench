@@ -41,14 +41,18 @@
 }
 
 .washi-tape.is-blue {
-  background: repeating-linear-gradient(
-    -45deg,
-    #B6D9F8 0px,
-    #B6D9F8 7px,
-    #D6EBFC 7px,
-    #D6EBFC 14px
-  );
-  border: 1px solid rgba(84, 134, 184, 0.35);
+  background-color: #9ED0DD;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.72) 1.5px, transparent 1.6px),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.14) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+  background-size: 10px 10px, 100% 100%;
+  border: 1px solid rgba(91, 138, 156, 0.42);
 }
 
 .washi-tape.is-pink {
@@ -792,24 +796,53 @@
 .m0-hero {
   position: relative;
   background: #FFFFFF;
-  border: 1.5px solid #6F88A6;
+  border: 1.5px solid #637994;
   border-radius: 20px;
   box-shadow: var(--shadow-card);
-  padding: 26px 32px;
-  min-height: 186px;
+  padding: 28px 34px;
+  min-height: 194px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  overflow: hidden;
+  /* 允许左上和纸胶带自然破框贴在卡片外角，背景圆角由 .m0-hero-bg 单独裁剪 */
+  overflow: visible;
   margin-bottom: 24px;
 }
 
 .m0-hero .washi-tape {
-  top: -4px;
-  left: -14px;
+  top: -8px;
+  left: -16px;
   width: 78px;
-  height: 20px;
+  height: 22px;
   transform: rotate(-32deg);
+  z-index: 8;
+}
+
+.m0-hero-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 18.5px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    96deg,
+    #FFFFFF 0%,
+    #FFFFFF 28%,
+    #F3F9FF 45%,
+    #CFE9FC 64%,
+    #A2D7FA 84%,
+    #95D1FA 100%
+  );
+}
+
+.m0-hero-clouds {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
 }
 
 .m0-hero-art {
@@ -817,26 +850,30 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 52%;
-  max-width: 560px;
+  height: 100%;
+  width: auto;
+  max-width: 62%;
   pointer-events: none;
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 14%, #000000 30%);
+  mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 14%, #000000 30%);
 }
 
 .m0-hero-art img {
-  width: 100%;
   height: 100%;
+  width: auto;
+  max-width: none;
+  display: block;
   object-fit: cover;
   object-position: right center;
-  display: block;
 }
 
 .m0-hero-content {
   position: relative;
   z-index: 2;
-  max-width: 600px;
+  max-width: 580px;
 }
 
 .m0-hero-title {
@@ -1911,7 +1948,7 @@
   .kpi-strip.cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split-m3, .split-m5 { grid-template-columns: 1fr; }
-  .m0-hero-art { width: 42%; opacity: 0.92; }
+  .m0-hero-art { max-width: 50%; opacity: 0.94; }
   .quick-add-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1920,6 +1957,7 @@
   .grid-4, .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi-strip-item { border-bottom: 1px solid #ECEEF3; }
   .m0-hero-art { display: none; }
+  .m0-hero-bg { background: linear-gradient(120deg, #FFFFFF 0%, #F4FAFF 58%, #DFF0FF 100%); }
 }
 
 @media (max-width: 768px) {

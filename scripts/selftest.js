@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-18（18 项确定性断言）。
+   当前基线：T-01 ~ T-20（20 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -335,6 +335,37 @@
             noHardShadow && heroOk && avOk,
             "核心卡片采用柔雾弥散阴影（无硬黑投影），横幅与角色 PNG 路径正确挂载。",
             "视觉红线异常：shadow=" + shadow + ", heroOk=" + heroOk + ", avOk=" + avOk
+          );
+        }
+      },
+      {
+        id: "T-19",
+        name: "回归锁：全站简体中文字体统一（禁止日文字体混排导致粗细跳变）",
+        run: function () {
+          var rootStyle = global.getComputedStyle(document.documentElement);
+          var fd = rootStyle.getPropertyValue("--font-display") || "";
+          var fb = rootStyle.getPropertyValue("--font-body") || "";
+          var bad = /M PLUS Rounded|YouYuan/i.test(fd + " " + fb);
+          var hasSc = /Noto Sans SC/i.test(fd) && /Noto Sans SC/i.test(fb);
+          return assert(
+            !bad && hasSc,
+            "标题与正文统一走 Fredoka（数字/英文）+ Noto Sans SC（全量简体中文），零混排跳字。",
+            "字体栈异常：display=" + fd + ", body=" + fb
+          );
+        }
+      },
+      {
+        id: "T-20",
+        name: "回归锁：Hero 嵌入式全幅背景与破框和纸胶带不被裁切",
+        run: function () {
+          var hero = document.querySelector(".m0-hero");
+          var bg = document.querySelector(".m0-hero-bg");
+          var clouds = document.querySelector(".m0-hero-clouds");
+          var ov = hero ? global.getComputedStyle(hero).overflow : "";
+          return assert(
+            Boolean(hero && bg && clouds && ov === "visible"),
+            "Hero 外框 overflow:visible 保留破框斜胶带，内层 .m0-hero-bg 独立圆角裁剪并包含云朵嵌入层。",
+            "Hero 结构异常：hasBg=" + Boolean(bg) + ", hasClouds=" + Boolean(clouds) + ", overflow=" + ov
           );
         }
       }
