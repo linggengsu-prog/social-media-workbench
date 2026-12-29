@@ -1,0 +1,124 @@
+/* ==========================================================================
+   设计变量与 4 套童年日漫主题皮肤（styles/tokens.css）
+   遵循 frontend-design / impeccable / emil-design-eng：
+   - 统一暖墨黑描边、硬位移漫画阴影、圆润标题字体与等宽对齐数字
+   - 显式定义高质感缓动曲线（禁止未定义变量与 transition: all）
+   ========================================================================== */
+
+:root {
+  /* 通用墨色与表面 */
+  --ink: #1F1D2B;
+  --ink-soft: #4F5266;
+  --ink-muted: #76798E;
+  --surface: #FFFFFF;
+  --surface-alt: #FAF7EE;
+  --line-soft: #E9E2D4;
+
+  /* 语义与角色常数色 */
+  --c-doraemon: #0095E8;
+  --c-door-pink: #FF6B8B;
+  --c-shinchan-red: #FF4D4F;
+  --c-shinchan-yellow: #FFD600;
+  --c-chocobi: #20C997;
+  --c-maruko: #E63946;
+  --c-maruko-pink: #FFB5C2;
+  --c-bell: #FFD43B;
+  --c-warn: #FF922B;
+  --c-warn-bg: #FFF4D6;
+  --c-danger-bg: #FFE3E3;
+  --c-ok-bg: #DCFCE7;
+  --c-ok-text: #166534;
+
+  /* 字体体系 */
+  --font-display: "Fredoka", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* 圆角与边框 */
+  --radius-card: 16px;
+  --radius-inner: 12px;
+  --radius-pill: 9999px;
+  --radius-btn: 12px;
+  --border-ink: 2px solid var(--ink);
+  --border-soft: 1px solid var(--line-soft);
+
+  /* 硬位移漫画阴影 */
+  --shadow-card: 4px 4px 0 var(--ink);
+  --shadow-card-sm: 3px 3px 0 var(--ink);
+  --shadow-btn: 3px 3px 0 var(--ink);
+  --shadow-btn-active: 1px 1px 0 var(--ink);
+
+  /* 布局尺寸 */
+  --sidebar-w: 256px;
+  --sidebar-w-collapsed: 74px;
+  --topbar-h: 64px;
+
+  /* 动效曲线与时长（emil-design-eng） */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-drawer: 260ms;
+}
+
+/* 皮肤 1：童年全明星（默认 · 暖奶油漫画纸底 + 三角色撞色） */
+:root,
+[data-skin="allstar"] {
+  --bg: #FFFDF5;
+  --bg-dot: rgba(31, 29, 43, 0.055);
+  --sidebar-bg: #FFF9E8;
+  --topbar-bg: rgba(255, 253, 245, 0.94);
+  --accent: #FF5A5F;
+  --accent-2: #FFD43B;
+  --accent-3: #0095E8;
+  --accent-soft: #FFE8E9;
+  --chip-active-bg: #FFD43B;
+  --chip-active-text: #1F1D2B;
+  --brand-bg: #0095E8;
+}
+
+/* 皮肤 2：哆啦A梦 · 四次元工坊 */
+[data-skin="doraemon"] {
+  --bg: #F3F9FF;
+  --bg-dot: rgba(0, 149, 232, 0.08);
+  --sidebar-bg: #E6F4FF;
+  --topbar-bg: rgba(243, 249, 255, 0.94);
+  --accent: #0095E8;
+  --accent-2: #FFD43B;
+  --accent-3: #FF6B8B;
+  --accent-soft: #D6EEFF;
+  --chip-active-bg: #0095E8;
+  --chip-active-text: #FFFFFF;
+  --brand-bg: #0095E8;
+}
+
+/* 皮肤 3：蜡笔小新 · 春日部波普 */
+[data-skin="shinchan"] {
+  --bg: #FFFDF2;
+  --bg-dot: rgba(255, 77, 79, 0.065);
+  --sidebar-bg: #FFF3BF;
+  --topbar-bg: rgba(255, 253, 242, 0.94);
+  --accent: #FF4D4F;
+  --accent-2: #FFD600;
+  --accent-3: #20C997;
+  --accent-soft: #FFE3E3;
+  --chip-active-bg: #FFD600;
+  --chip-active-text: #1F1D2B;
+  --brand-bg: #FF4D4F;
+}
+
+/* 皮肤 4：樱桃小丸子 · 昭和暖手账 */
+[data-skin="maruko"] {
+  --bg: #FFF9F0;
+  --bg-dot: rgba(230, 57, 70, 0.06);
+  --sidebar-bg: #FFEBEF;
+  --topbar-bg: rgba(255, 249, 240, 0.94);
+  --accent: #E63946;
+  --accent-2: #FFE066;
+  --accent-3: #FF8FA3;
+  --accent-soft: #FFDDE3;
+  --chip-active-bg: #E63946;
+  --chip-active-text: #FFFFFF;
+  --brand-bg: #E63946;
+}

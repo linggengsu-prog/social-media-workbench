@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-skin="allstar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社媒数据复盘与 AI 选题决策看板 · 项目二（纯前端 MVP）</title>
+  <meta name="description" content="零构建、纯静态、数据不出本机的社媒数据复盘与 AI 选题决策看板，融合蜡笔小新、樱桃小丸子与哆啦A梦童年漫画风格。" />
+
+  <!-- 首屏防闪烁：提前应用已保存或 URL 指定的童年主题皮肤 -->
+  <script>
+    (function () {
+      try {
+        var valid = ["allstar", "doraemon", "shinchan", "maruko"];
+        var qs = new URLSearchParams(window.location.search || "");
+        var skin = qs.get("skin") || localStorage.getItem("smw-skin") || "allstar";
+        if (valid.indexOf(skin) < 0) skin = "allstar";
+        document.documentElement.setAttribute("data-skin", skin);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- 样式层：tokens → base → components -->
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/components.css" />
+
+  <!-- 全局未捕获错误采集（供无头自动化验证排查零报错） -->
+  <script>
+    window.__SMW_ERRORS__ = [];
+    window.addEventListener("error", function (e) {
+      var msg = (e && e.message ? e.message : "unknown error") + (e && e.filename ? " @ " + e.filename + ":" + e.lineno : "");
+      window.__SMW_ERRORS__.push(msg);
+      var logEl = document.getElementById("debugErrorLog");
+      if (logEl) logEl.textContent = window.__SMW_ERRORS__.join("\n");
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      var msg = "PromiseRejection: " + (e && e.reason ? (e.reason.message || String(e.reason)) : "unknown");
+      window.__SMW_ERRORS__.push(msg);
+      var logEl = document.getElementById("debugErrorLog");
+      if (logEl) logEl.textContent = window.__SMW_ERRORS__.join("\n");
+    });
+  </script>
+
+  <!-- 五层可升级骨架加载顺序（全部 IIFE + defer，零构建兼容 file:// 与 GitHub Pages） -->
+  <script src="config/rules.js" defer></script>
+  <script src="vendor/miniXlsx.js" defer></script>
+  <script src="data/samples.js" defer></script>
+  <script src="scripts/characters.js" defer></script>
+  <script src="scripts/dataStore.js" defer></script>
+  <script src="scripts/importer.js" defer></script>
+  <script src="scripts/strategyEngine.js" defer></script>
+  <script src="scripts/analyticsEngine.js" defer></script>
+  <script src="scripts/topicEngine.js" defer></script>
+  <script src="scripts/charts.js" defer></script>
+  <script src="adapters/modelAdapter.js" defer></script>
+  <script src="scripts/selftest.js" defer></script>
+  <script src="scripts/moduleRegistry.js" defer></script>
+  <script src="modules/m1-hotspots.js" defer></script>
+  <script src="modules/m2-importer.js" defer></script>
+  <script src="modules/m3-strategy.js" defer></script>
+  <script src="modules/m4-dashboard.js" defer></script>
+  <script src="modules/m5-topics.js" defer></script>
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- 1. 左侧固定导航栏（Sidebar） -->
+    <aside id="sidebar" class="sidebar" aria-label="主功能模块导航">
+      <div class="sidebar-brand">
+        <div class="brand-mark">
+          <div id="brandAvatarSlot"></div>
+          <div class="brand-text">
+            <span class="brand-name">社媒选题驾驶舱</span>
+            <span class="brand-ver">v2.0 · 童年全明星版</span>
+          </div>
+        </div>
+        <button type="button" id="btnCollapseSidebar" class="btn btn-sm btn-ghost btn-icon" aria-label="折叠或展开侧边栏" title="折叠/展开侧边栏">⇄</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">五大工作模块（可插拔）</div>
+
+        <button type="button" class="nav-btn is-active" data-module-id="m1" aria-current="page">
+          <span class="nav-icon-pill">M1</span>
+          <span class="nav-label">热点灵感池</span>
+          <span id="badgeM1" class="nav-badge">12</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-module-id="m2">
+          <span class="nav-icon-pill">M2</span>
+          <span class="nav-label">数据导入与清洗</span>
+          <span id="badgeM2" class="nav-badge">36</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-module-id="m3">
+          <span class="nav-icon-pill">M3</span>
+          <span class="nav-label">拆解与模式决策</span>
+          <span id="badgeM3" class="nav-badge is-star">★核心</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-module-id="m4">
+          <span class="nav-icon-pill">M4</span>
+          <span class="nav-label">多平台复盘看板</span>
+          <span id="badgeM4" class="nav-badge">4图</span>
+        </button>
+
+        <button type="button" class="nav-btn" data-module-id="m5">
+          <span class="nav-icon-pill">M5</span>
+          <span class="nav-label">发散选题与导出</span>
+          <span id="badgeM5" class="nav-badge">门禁</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="skin-picker-label" style="font-size:11px;font-weight:700;color:var(--ink-muted);padding-left:2px;">童年主题皮肤快切</div>
+        <div id="skinPicker" class="skin-picker" role="group" aria-label="切换主题皮肤"></div>
+
+        <div class="foot-actions">
+          <button type="button" id="btnOpenAiModal" class="foot-action-btn">
+            <span id="aiBtnAvatar"></span>
+            <span class="sidebar-foot-text">AI 引擎配置</span>
+          </button>
+          <button type="button" id="btnOpenSelfTest" class="foot-action-btn">
+            <span style="display:inline-flex;width:20px;justify-content:center;font-weight:900;">✓</span>
+            <span class="sidebar-foot-text" id="selfTestBtnText">规则自检（16项）</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主列 -->
+    <div class="main-column">
+      <!-- 2. 顶部粘性工具栏（Topbar） -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="btnMobileMenu" class="btn btn-sm btn-icon mobile-menu-btn" aria-label="打开菜单">☰</button>
+          <div class="topbar-title-box">
+            <h1 id="topbarTitle" class="topbar-title">M1 · 社媒热点灵感池</h1>
+            <span id="topbarSubtitle" class="topbar-subtitle">纯前端卡片版 · 预留实时热榜接口槽位</span>
+          </div>
+          <div id="globalPlatformPills" class="platform-pills" role="group" aria-label="全局平台筛选"></div>
+        </div>
+
+        <div class="topbar-right">
+          <span id="dataSourceChip" class="status-chip is-demo">脱敏示例 · 36 条</span>
+          <button type="button" id="btnTopSelfTest" class="btn btn-sm btn-yellow hide-mobile">规则自检</button>
+          <button type="button" id="btnTopModelChip" class="btn btn-sm btn-ghost hide-mobile">离线模板模式</button>
+        </div>
+      </header>
+
+      <!-- 3. 主内容画布（Workspace） -->
+      <main class="workspace" id="workspace">
+        <section id="view-m1" class="module-view is-active" aria-label="M1 社媒热点灵感池"></section>
+        <section id="view-m2" class="module-view" hidden aria-label="M2 数据导入与清洗体检台"></section>
+        <section id="view-m3" class="module-view" hidden aria-label="M3 作品博主拆解与模式决策台"></section>
+        <section id="view-m4" class="module-view" hidden aria-label="M4 多平台复盘看板"></section>
+        <section id="view-m5" class="module-view" hidden aria-label="M5 完播与热度发散选题及导出"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 4. 全局辅助层（Overlay / Drawer / Modal / Toast） -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- 单篇复盘归因侧边抽屉 -->
+  <div id="workDrawerMask" class="drawer-mask" hidden>
+    <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="workDrawerTitle">
+      <div class="card-head" style="margin-bottom:0;">
+        <div class="card-title-group">
+          <span id="drawerAvatarSlot"></span>
+          <h2 id="workDrawerTitle" class="card-title">单篇作品复盘抽屉</h2>
+        </div>
+        <button type="button" id="btnCloseDrawer" class="btn btn-sm btn-icon" aria-label="关闭抽屉">✕</button>
+      </div>
+      <div id="workDrawerBody"></div>
+    </div>
+  </div>
+
+  <!-- 内置规则自检弹窗 -->
+  <div id="selfTestModalMask" class="overlay-mask" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="selfTestModalTitle">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-16）</h2>
+          <span id="selfTestSummaryChip" class="tag tag-mint">待运行</span>
+        </div>
+        <div class="toolbar-group">
+          <button type="button" id="btnRerunSelfTest" class="btn btn-sm btn-blue">重新运行</button>
+          <button type="button" id="btnCloseSelfTest" class="btn btn-sm btn-icon" aria-label="关闭自检弹窗">✕</button>
+        </div>
+      </div>
+      <div id="selfTestResultsBody"></div>
+    </div>
+  </div>
+
+  <!-- AI 引擎配置弹窗 -->
+  <div id="aiModalMask" class="overlay-mask" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+      <div class="card-head">
+        <div class="card-title-group">
+          <span id="aiModalAvatarSlot"></span>
+          <h2 id="aiModalTitle" class="card-title">AI 模型适配层配置</h2>
+        </div>
+        <button type="button" id="btnCloseAiModal" class="btn btn-sm btn-icon" aria-label="关闭配置弹窗">✕</button>
+      </div>
+
+      <div class="notice-banner is-info">
+        <div>
+          <strong>安全红线：</strong>API Key 仅保存在当前标签页<strong>内存变量</strong>中，刷新即销毁，绝不写入浏览器 <code>localStorage</code> 或任何本地文件。外接失败或无 Key 时将自动降级回离线模板。
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px;">
+          运行模式
+          <select id="aiModeSelect" class="select">
+            <option value="offline_mock">离线模板模式（默认 · 零费用可复现）</option>
+            <option value="openai_compatible">外接 OpenAI 兼容接口（支持自定义 BaseURL）</option>
+          </select>
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px;">
+          接口 Base URL
+          <input id="aiBaseUrlInput" class="input" type="text" placeholder="https://api.openai.com/v1" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px;">
+          模型名称
+          <input id="aiModelNameInput" class="input" type="text" placeholder="gpt-4o-mini" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:13px;">
+          API Key（仅内存保存，不落盘）
+          <input id="aiApiKeyInput" class="input" type="password" placeholder="留空则保持当前内存 Key 或自动降级离线" autocomplete="off" />
+        </label>
+
+        <div class="toolbar-row" style="margin-bottom:0;margin-top:6px;">
+          <button type="button" id="btnClearAiKey" class="btn btn-sm btn-ghost">清空内存 Key</button>
+          <button type="button" id="btnSaveAiConfig" class="btn btn-primary">保存配置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隐形错误记录节点（供无头浏览器零报错校验） -->
+  <pre id="debugErrorLog" hidden></pre>
+</body>
+</html>

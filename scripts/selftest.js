@@ -1,0 +1,335 @@
+/* ==========================================================================
+   自动化回归自检清单（scripts/selftest.js）
+   工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
+   当前基线：T-01 ~ T-16（16 项确定性断言）。
+   ========================================================================== */
+
+(function (global) {
+  "use strict";
+
+  function assert(condition, passMsg, failMsg) {
+    return {
+      passed: Boolean(condition),
+      detail: condition ? passMsg : failMsg
+    };
+  }
+
+  function runAll() {
+    var R = global.SMW_RULES;
+    var A = global.SMW_ModelAdapter;
+    var S = global.SMW_SAMPLES;
+    var I = global.SMW_Importer;
+    var ST = global.SMW_StrategyEngine;
+    var AN = global.SMW_AnalyticsEngine;
+    var TP = global.SMW_TopicEngine;
+    var Store = global.SMW_Store;
+
+    var tests = [
+      {
+        id: "T-01",
+        name: "规则版本化与 19 项核心字段完整性",
+        run: function () {
+          var count = R && Array.isArray(R.CORE_FIELDS) ? R.CORE_FIELDS.length : 0;
+          return assert(
+            R && R.rulesetVersion && count === 19,
+            "已加载规则 v" + R.rulesetVersion + "，全量 19 项核心字段定义齐全。",
+            "规则缺失或字段数量异常：实际 " + count + " 项。"
+          );
+        }
+      },
+      {
+        id: "T-02",
+        name: "ModelAdapter 契约合规与内存级 API Key 保护",
+        run: function () {
+          if (!A) return assert(false, "", "SMW_ModelAdapter 未加载");
+          var prevCfg = A.getConfig();
+          A.updateConfig({ mode: "offline_mock", apiKey: "TEST-SECRET-KEY-999" });
+          var rawLs = "";
+          try { rawLs = localStorage.getItem(A.STORAGE_KEY) || ""; } catch (e) {}
+          var leaked = rawLs.indexOf("TEST-SECRET-KEY-999") >= 0;
+          var hasMem = A.getConfig().hasApiKeyInMemory;
+          // 还原清理测试 Key
+          A.updateConfig({ mode: prevCfg.mode, clearKey: true });
+          return assert(
+            !leaked && hasMem,
+            "API Key 仅驻留内存变量，localStorage 未出现明文泄漏。",
+            "安全检查失败：leaked=" + leaked + ", hasMem=" + hasMem
+          );
+        }
+      },
+      {
+        id: "T-03",
+        name: "M2 全量 19 列别名表头自动映射",
+        run: function () {
+          var headers = ["渠道", "博主", "作品编号", "文案标题", "发布日期", "视频时长", "话题", "播放量", "完播率(%)", "前3秒留存", "人均观看", "点赞数", "留言", "收藏量", "分享", "新增粉丝", "粉丝数", "总作品数", "领域"];
+          var mapped = I.autoMapHeaders(headers);
+          return assert(
+            mapped.mappedCount === 19,
+            "19 列中英文同义别名表头实现 19/19 自动映射。",
+            "映射数量不足：" + mapped.mappedCount + "/19，未映射：" + mapped.unmappedHeaders.join(",")
+          );
+        }
+      },
+      {
+        id: "T-04",
+        name: "M2 重复作品自动去重拦截",
+        run: function () {
+          var base = S.works.slice(0, 2);
+          var dupInput = [
+            { platform: "douyin", accountName: base[0].accountName, workId: base[0].workId, title: base[0].title, publishedAt: base[0].publishedAt, views: base[0].views, completionRate: base[0].completionRate },
+            { platform: "douyin", accountName: "@新账号", workId: "DY-UNIQUE-999", title: "唯一新作品", publishedAt: "2026-12-28 19:00", views: 5000, completionRate: 32 }
+          ];
+          var res = I.normalizeAndValidate(dupInput, {}, base);
+          return assert(
+            res.duplicateRows.length === 1 && res.validRows.length === 1,
+            "重复作品（" + base[0].workId + "）被精准拦截去重，仅放行 1 条新记录。",
+            "去重异常：dup=" + res.duplicateRows.length + ", valid=" + res.validRows.length
+          );
+        }
+      },
+      {
+        id: "T-05",
+        name: "M2 三类典型脏数据精准隔离检出",
+        run: function () {
+          var map = I.autoMapHeaders(Object.keys((S.demoDirtyRows && S.demoDirtyRows[0]) || {})).mapping;
+          var res = I.normalizeAndValidate(S.demoDirtyRows || [], map, []);
+          var allReasons = res.dirtyRows.map(function (r) { return r.reasons.join("；"); }).join(" | ");
+          var hasComp = allReasons.indexOf("完播率异常") >= 0;
+          var hasDate = allReasons.indexOf("缺发布日期") >= 0;
+          var hasZero = allReasons.indexOf("0 播放量却存在互动") >= 0;
+          return assert(
+            res.dirtyRows.length === 3 && hasComp && hasDate && hasZero,
+            "3 条演练脏数据（完播>100%、缺日期、0播放有互动）全部隔离并附中文原因。",
+            "隔离失败：count=" + res.dirtyRows.length + ", reasons=" + allReasons
+          );
+        }
+      },
+      {
+        id: "T-06",
+        name: "M3 博主样本 < 3 条触发小样本保护",
+        run: function () {
+          var smallWorks = S.works.filter(function (w) { return w.accountName === "@新芽试水号" && w.platform === "douyin"; });
+          var report = ST.evaluateCreator(smallWorks);
+          return assert(
+            smallWorks.length === 2 && report.insufficient === true && !report.verdict,
+            "对标 @新芽试水号（抖音 2 条）正确触发保护，不强行输出模式结论。",
+            "小样本保护失败：sample=" + smallWorks.length + ", insufficient=" + report.insufficient
+          );
+        }
+      },
+      {
+        id: "T-07",
+        name: "M3 垂直型与矩阵型白盒 5 维评分及依据输出",
+        run: function () {
+          var az = ST.evaluateCreator(S.works.filter(function (w) { return w.accountName === "@阿哲效率实验室"; }));
+          var xc = ST.evaluateCreator(S.works.filter(function (w) { return w.accountName === "@小橙好物清单"; }));
+          var ok = !az.insufficient && az.verdict === "vertical" &&
+            !xc.insufficient && xc.verdict === "matrix" &&
+            az.dimensions.length === 5 && az.dimensions.every(function (d) { return Boolean(d.formula && d.rawText); });
+          return assert(
+            ok,
+            "@阿哲效率实验室判「垂直深耕(" + az.verticalScore + " vs " + az.matrixScore + ")」，@小橙好物清单判「矩阵赛马(" + xc.verticalScore + " vs " + xc.matrixScore + ")」，5 维依据齐全。",
+            "判定异常：az=" + az.verdict + "(" + az.verticalScore + "/" + az.matrixScore + "), xc=" + xc.verdict + "(" + xc.verticalScore + "/" + xc.matrixScore + ")"
+          );
+        }
+      },
+      {
+        id: "T-08",
+        name: "M4 剔除极端爆款开关生效并记录排除对象",
+        run: function () {
+          var dy = S.works.filter(function (w) { return w.platform === "douyin"; });
+          var withOut = AN.computeDashboard(dy, { platform: "douyin", excludeOutliers: false });
+          var noOut = AN.computeDashboard(dy, { platform: "douyin", excludeOutliers: true });
+          return assert(
+            noOut.excludedWorks.length === 1 && noOut.usedCount === withOut.usedCount - 1,
+            "开启剔除后已排除极端爆款「" + noOut.excludedWorks[0].workId + "」（" + noOut.excludedWorks[0].views + " 播放），基准线同步重算。",
+            "剔除逻辑未生效：excluded=" + noOut.excludedWorks.length + ", used=" + noOut.usedCount + "/" + withOut.usedCount
+          );
+        }
+      },
+      {
+        id: "T-09",
+        name: "M4 多平台自适应核心指标切换（三连/收藏/转发/完播）",
+        run: function () {
+          var b = AN.computeDashboard(S.works, { platform: "bilibili" });
+          var x = AN.computeDashboard(S.works, { platform: "xiaohongshu" });
+          var w = AN.computeDashboard(S.works, { platform: "weibo" });
+          var d = AN.computeDashboard(S.works, { platform: "douyin" });
+          var ok = b.compare.metricLabel.indexOf("三连") >= 0 &&
+            x.compare.metricLabel.indexOf("收藏") >= 0 &&
+            w.compare.metricLabel.indexOf("转发") >= 0 &&
+            d.compare.metricLabel.indexOf("完播") >= 0;
+          return assert(
+            ok,
+            "各平台指标准确映射：抖音→" + d.compare.metricLabel + " / 小红书→" + x.compare.metricLabel + " / B站→" + b.compare.metricLabel + " / 微博→" + w.compare.metricLabel + "。",
+            "映射错误：" + [d.compare.metricLabel, x.compare.metricLabel, b.compare.metricLabel, w.compare.metricLabel].join(" / ")
+          );
+        }
+      },
+      {
+        id: "T-10",
+        name: "M5 权重归一化防除零与动态重排",
+        run: function () {
+          var zeroNorm = TP.normalizeWeights({ completion: 0, heat: 0, growth: 0, efficiency: 0 });
+          var byHeat = TP.rankTopics(S.hotspots, S.works, { completion: 0, heat: 100, growth: 0, efficiency: 0 });
+          var topHeat = byHeat.items[0].hotspot.heatScore;
+          var maxHeat = Math.max.apply(null, S.hotspots.map(function (h) { return h.heatScore; }));
+          return assert(
+            zeroNorm.usedDefaultFallback === true && zeroNorm.normalized.completion === 0.4 && topHeat === maxHeat,
+            "全 0 权重安全回退默认 40/35/15/10；100% 热度权重下首位精确命中最高热度 " + topHeat + "。",
+            "权重计算异常：fallback=" + zeroNorm.usedDefaultFallback + ", topHeat=" + topHeat + "/" + maxHeat
+          );
+        }
+      },
+      {
+        id: "T-11",
+        name: "M5 无约束发散一次性产出 5 角度卡片",
+        run: function () {
+          var angles = TP.buildOfflineAngles({ topicTitle: "年底复盘汇报三列对比法", audienceLabel: "职场提效" });
+          var ok = Array.isArray(angles) && angles.length === 5 && angles.every(function (a) {
+            return Boolean(a.angleName && a.hook && a.outline && a.cta);
+          });
+          return assert(
+            ok,
+            "一次性生成 5 张完整切入角度卡片：" + angles.map(function (a) { return a.angleName; }).join(" / ") + "。",
+            "发散角度不足或字段缺失：count=" + (angles ? angles.length : 0)
+          );
+        }
+      },
+      {
+        id: "T-12",
+        name: "M5 人工复核门禁锁定与解锁逻辑",
+        run: function () {
+          var prev = Object.assign({}, Store.getState().m5Draft.reviewChecks);
+          Store.setReviewCheck("factCheck", true);
+          Store.setReviewCheck("safetyCheck", false);
+          Store.setReviewCheck("humanRefCheck", true);
+          var lockedMid = !Store.isReviewUnlocked();
+          Store.setReviewCheck("safetyCheck", true);
+          var unlockedAll = Store.isReviewUnlocked();
+          // 还原状态
+          Object.keys(prev).forEach(function (k) { Store.setReviewCheck(k, prev[k]); });
+          return assert(
+            lockedMid && unlockedAll,
+            "勾 2/3 时保持导出锁定，勾满 3/3 后精确解锁。",
+            "门禁状态异常：lockedMid=" + lockedMid + ", unlockedAll=" + unlockedAll
+          );
+        }
+      },
+      {
+        id: "T-13",
+        name: "M5 四类导出生成器与 CSV UTF-8 BOM 防乱码",
+        run: function () {
+          var azReport = ST.evaluateCreator(S.works.filter(function (w) { return w.accountName === "@阿哲效率实验室"; }));
+          var ess = ST.extractWorkEssence(S.works[0], S.works);
+          var ranked = TP.rankTopics(S.hotspots, S.works, R.TOPIC_RULES.defaultWeights).items;
+          var angles = TP.buildOfflineAngles({ topicTitle: "测试选题", audienceLabel: "职场提效" });
+          var anchor = TP.buildAudienceAnchor("职场提效", S.works);
+
+          var md1 = TP.exportBreakdownMarkdown(azReport, ess);
+          var md2 = TP.exportStrategyMarkdown(azReport);
+          var csv = TP.exportScheduleCsv(ranked, angles, anchor);
+          var json = TP.exportSnapshotJson(Store.getState());
+          var hasBom = csv.charCodeAt(0) === 0xFEFF;
+          var validJson = Boolean(JSON.parse(json).schemaVersion);
+
+          return assert(
+            md1.length > 50 && md2.length > 50 && hasBom && validJson,
+            "Markdown 拆解/建议书、带 UTF-8 BOM（0xFEFF）的 CSV 及 JSON 快照全部校验通过。",
+            "导出校验失败：hasBom=" + hasBom + ", validJson=" + validJson
+          );
+        }
+      },
+      {
+        id: "T-14",
+        name: "交互四件套：buildSeq 递增序号锁与 [hidden] CSS 生效",
+        run: function () {
+          var s1 = Store.nextSeq();
+          var s2 = Store.nextSeq();
+          var probe = document.createElement("div");
+          probe.hidden = true;
+          document.body.appendChild(probe);
+          var disp = global.getComputedStyle(probe).display;
+          document.body.removeChild(probe);
+          return assert(
+            s2 > s1 && disp === "none",
+            "buildSeq 严格递增（" + s1 + " → " + s2 + "），全局 [hidden] 强制 display:none 生效。",
+            "安全锁异常：seq=" + s1 + "->" + s2 + ", hidden display=" + disp
+          );
+        }
+      },
+      {
+        id: "T-15",
+        name: "4 套童年主题皮肤切换与 data-skin 属性同步",
+        run: function () {
+          var prevSkin = Store.getState().skin;
+          var allOk = true;
+          var visited = [];
+          (R.SKINS || []).forEach(function (sk) {
+            Store.setSkin(sk.id);
+            var attr = document.documentElement.getAttribute("data-skin");
+            visited.push(attr);
+            if (attr !== sk.id) allOk = false;
+          });
+          Store.setSkin(prevSkin);
+          return assert(
+            allOk && visited.length === 4,
+            "4 套皮肤（" + visited.join(" / ") + "）全部实时切换并同步根节点属性。",
+            "皮肤切换异常：" + visited.join(" / ")
+          );
+        }
+      },
+      {
+        id: "T-16",
+        name: "回归锁：雷达图宽画布防裁切 & 曲线图安全内缩（防视觉重叠 Bug 复发）",
+        run: function () {
+          var boxR = document.createElement("div");
+          var boxC = document.createElement("div");
+          var az = ST.evaluateCreator(S.works.filter(function (w) { return w.accountName === "@阿哲效率实验室"; }));
+          var dash = AN.computeDashboard(S.works, { platform: "all" });
+          global.SMW_Charts.renderRadarChart(boxR, az.dimensions);
+          global.SMW_Charts.renderDurationCurve(boxC, dash.durationCurve);
+          var rSvg = boxR.querySelector("svg");
+          var cSvg = boxC.querySelector("svg");
+          var rVb = rSvg ? rSvg.getAttribute("viewBox") : "";
+          var rWidth = rVb ? Number(rVb.split(/\s+/)[2]) : 0;
+          var cFirstDot = cSvg ? cSvg.querySelector(".dur-dot") : null;
+          var cFirstX = cFirstDot ? Number(cFirstDot.getAttribute("cx")) : 0;
+          return assert(
+            rWidth >= 420 && cFirstX >= 70,
+            "雷达图 viewBox 宽=" + rWidth + "（>=420 防左标签裁切），曲线图首点 x=" + cFirstX + "（>=70 防与 Y 轴刻度重叠）。",
+            "图布局回归异常：radarWidth=" + rWidth + ", curveFirstX=" + cFirstX
+          );
+        }
+      }
+    ];
+
+    var results = tests.map(function (t) {
+      var res;
+      try {
+        res = t.run();
+      } catch (err) {
+        res = { passed: false, detail: "断言执行抛出异常：" + (err && err.message ? err.message : String(err)) };
+      }
+      return {
+        id: t.id,
+        name: t.name,
+        passed: res.passed,
+        detail: res.detail
+      };
+    });
+
+    var passedCount = results.filter(function (r) { return r.passed; }).length;
+    return {
+      total: results.length,
+      passed: passedCount,
+      failed: results.length - passedCount,
+      summary: passedCount + " / " + results.length + " PASSED",
+      results: results
+    };
+  }
+
+  global.SMW_SelfTest = {
+    runAll: runAll
+  };
+})(window);
