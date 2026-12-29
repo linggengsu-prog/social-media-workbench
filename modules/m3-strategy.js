@@ -30,8 +30,76 @@
     comments: "",
     collects: "",
     shares: "",
-    urlResult: null
+    urlResult: null,
+    kbExpanded: true,
+    kbQuery: "",
+    enhancingAI: false
   };
+
+  function downloadMarkdownFile(filename, content) {
+    var blob = new Blob(["\uFEFF" + String(content || "")], { type: "text/markdown;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 300);
+  }
+
+  function safeFilename(name) {
+    return String(name || "knowledge-card").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 48) || "knowledge-card";
+  }
+
+  function isCardSaved(card) {
+    if (!card || !Store || typeof Store.listKnowledgeCards !== "function") return false;
+    var key = (String(card.title || "").trim() + "|" + String(card.sourceTitle || "").trim()).toLowerCase();
+    return Store.listKnowledgeCards().some(function (it) {
+      return (String(it.title || "").trim() + "|" + String(it.sourceTitle || "").trim()).toLowerCase() === key;
+    });
+  }
+
+  function buildKbListHtml(query) {
+    var list = (Store && Store.listKnowledgeCards) ? Store.listKnowledgeCards() : [];
+    var q = String(query || "").trim().toLowerCase();
+    var filtered = q ? list.filter(function (c) {
+      var hay = [c.title, c.category, c.principle, c.framework, c.pitfall, c.sourceTitle, c.sourceAuthor, (c.tags || []).join(" ")].join(" ").toLowerCase();
+      return hay.indexOf(q) >= 0;
+    }) : list;
+
+    if (!list.length) {
+      return '<div class="m3-kb-empty">还没有沉淀的知识卡片。粘贴作品正文运行分析后，点击 L3 卡片上的「存入知识库」，即可长期留存并一键导出 Markdown。</div>';
+    }
+    if (!filtered.length) {
+      return '<div class="m3-kb-empty">未匹配到包含「' + esc(query) + '」的知识卡片，可清空搜索词查看全部 ' + list.length + ' 张卡片。</div>';
+    }
+
+    return '<div class="m3-kb-grid">' + filtered.map(function (c) {
+      var tagsHtml = (c.tags || []).slice(0, 5).map(function (t) {
+        return '<span class="tag">#' + esc(t) + '</span>';
+      }).join("");
+      return (
+        '<article class="m3-kb-item">' +
+        '  <div class="m3-kcard-head">' +
+        '    <div style="min-width:0;flex:1;">' +
+        '      <div class="m3-kb-title">' + esc(c.title) + '</div>' +
+        '      <div class="m3-kb-meta">' + esc(c.category || "通用方法论") + (c.sourceTitle ? " · 来源：" + esc(c.sourceTitle) : "") + (c.savedAt ? " · " + esc(c.savedAt) : "") + '</div>' +
+        '    </div>' +
+        '    <div style="display:flex;gap:6px;flex-shrink:0;">' +
+        '      <button type="button" class="btn btn-ghost btn-sm" data-kb-export="' + esc(c.id) + '" style="padding:3px 8px;font-size:11px;">导出 MD</button>' +
+        '      <button type="button" class="btn btn-ghost btn-sm" data-kb-del="' + esc(c.id) + '" style="padding:3px 8px;font-size:11px;color:#B4433B;" aria-label="删除知识卡片">删除</button>' +
+        '    </div>' +
+        '  </div>' +
+        (c.principle ? '<div class="m3-kv-line"><strong>原理：</strong>' + esc(c.principle) + '</div>' : '') +
+        (c.framework ? '<div class="m3-kv-line"><strong>框架：</strong>' + esc(c.framework) + '</div>' : '') +
+        (tagsHtml ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">' + tagsHtml + '</div>' : '') +
+        '</article>'
+      );
+    }).join("") + '</div>';
+  }
 
   function buildAnalyzeResultHtml(res) {
     if (!res) return "";
@@ -77,9 +145,23 @@
     }).join("");
 
     var ca = res.contentAnalysis || {};
-    var pointsListHtml = (ca.keyPoints || []).map(function (p) {
-      return '<li>' + esc(p) + '</li>';
+    var deep = res.deepAnalysis || {};
+    var engineMode = res.engineMode || deep.engineMode || "local_rules";
+    var engineBadge = engineMode === "ai_enhanced"
+      ? '<span class="tag tag-mint">AI 深度推理已启用' + (deep.model ? " · " + esc(deep.model) : "") + '</span>'
+      : '<span class="tag tag-cream">本地通用规则引擎</span>';
+    var enhanceBtnText = localState.enhancingAI ? "AI 推理中..." : (engineMode === "ai_enhanced" ? "重新 AI 推理" : "AI 深度推理");
+
+    var l1 = deep.l1Context || {};
+    var l1StagesHtml = (l1.stages || []).map(function (st) {
+      return '<div class="m3-stage-pill"><strong>' + esc(st.stage) + '：</strong><span>' + esc(st.detail) + '</span></div>';
     }).join("");
+
+    var l2List = Array.isArray(deep.l2Intents) ? deep.l2Intents : [];
+    var l2Html = l2List.map(function (it) {
+      return '<div class="m3-intent-item"><span class="m3-intent-sig">' + esc(it.signal) + '</span><div>' + esc(it.insight) + '</div></div>';
+    }).join("");
+
     var quotesHtml = (ca.goldenQuotes && ca.goldenQuotes.length)
       ? '<div class="m3-quote-wrap">' + ca.goldenQuotes.map(function (q) {
           return '<div class="m3-quote-pill">“' + esc(q) + '”</div>';
@@ -91,12 +173,66 @@
         }).join("") + '</div>'
       : '';
     var fillBodyBtn = !ca.hasSourceText
-      ? '<button type="button" id="btnFocusScriptInput" class="text-link-btn" style="margin-top:2px;">补充作品正文以提炼完整精华 →</button>'
+      ? '<button type="button" id="btnFocusScriptInput" class="text-link-btn" style="margin-top:2px;">补充作品正文以生成 L3 知识卡片与完整 L4 清单 →</button>'
       : '';
+
+    var l3Cards = Array.isArray(deep.l3KnowledgeCards) ? deep.l3KnowledgeCards : [];
+    var l3SectionHtml = l3Cards.length
+      ? (
+        '<div class="m3-layer-block">' +
+        '  <div class="m3-layer-head"><span class="m3-layer-badge is-l3">L3</span><strong>可沉淀知识卡片（可直接入库复用）</strong><span class="m3-layer-sub">共 ' + l3Cards.length + ' 张 · 通用跨领域框架</span></div>' +
+        '  <div class="m3-kcard-grid">' + l3Cards.map(function (kc, idx) {
+            var saved = isCardSaved(kc);
+            var kcTags = (kc.tags || []).slice(0, 5).map(function (t) { return '<span class="tag">#' + esc(t) + '</span>'; }).join("");
+            return (
+              '<div class="m3-kcard">' +
+              '  <div class="m3-kcard-head">' +
+              '    <div style="min-width:0;flex:1;">' +
+              '      <span class="tag tag-blue" style="margin-bottom:4px;">' + esc(kc.category || "通用方法论") + '</span>' +
+              '      <div class="m3-kcard-title">' + esc(kc.title) + '</div>' +
+              '    </div>' +
+              '    <div style="display:flex;gap:6px;flex-shrink:0;">' +
+              '      <button type="button" class="btn btn-sm ' + (saved ? "btn-green" : "btn-primary") + '" data-save-kcard="' + idx + '"' + (saved ? " disabled" : "") + '>' + (saved ? "已入库 ✓" : "存入知识库") + '</button>' +
+              '      <button type="button" class="btn btn-ghost btn-sm" data-export-kcard="' + idx + '">导出 MD</button>' +
+              '    </div>' +
+              '  </div>' +
+              '  <div class="m3-kv-line"><strong>核心原理：</strong>' + esc(kc.principle) + '</div>' +
+              '  <div class="m3-kv-line"><strong>可复用框架：</strong>' + esc(kc.framework) + '</div>' +
+              '  <div class="m3-kv-line"><strong>避坑红线：</strong>' + esc(kc.pitfall) + '</div>' +
+              (kcTags ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">' + kcTags + '</div>' : '') +
+              '</div>'
+            );
+          }).join("") + '</div>' +
+        '</div>'
+      )
+      : (
+        '<div class="m3-layer-block is-muted">' +
+        '  <div class="m3-layer-head"><span class="m3-layer-badge is-l3">L3</span><strong>可沉淀知识卡片（待补正文原文）</strong></div>' +
+        '  <div style="font-size:12px;color:var(--ink-2);">遵循「零虚构」原则，未贴入正文/字幕原文时不凭标题杜撰知识卡片；贴入全文并点击「双视角分析」即可自动生成。</div>' +
+        '</div>'
+      );
+
+    var l4List = Array.isArray(deep.l4ActionItems) ? deep.l4ActionItems : [];
+    var l4SectionHtml = l4List.length ? (
+      '<div class="m3-layer-block">' +
+      '  <div class="m3-layer-head"><span class="m3-layer-badge is-l4">L4</span><strong>个人立即行动清单（附可验证验收标准）</strong></div>' +
+      '  <ul class="m3-action-list">' + l4List.map(function (item) {
+          return '<li><strong>' + esc(item.action) + '</strong>' + (item.checkCriteria ? '<span class="m3-check-pill">验收：' + esc(item.checkCriteria) + '</span>' : '') + '</li>';
+        }).join("") + '</ul>' +
+      '</div>'
+    ) : '';
 
     var beatsHtml = (res.beatOutline || []).map(function (b, idx) {
       return '<div class="m3-beat-card"><span class="m3-beat-num">STEP ' + (idx + 1) + '</span><div>' + esc(b) + '</div></div>';
     }).join("");
+
+    var flowStripHtml =
+      '<div class="m3-flow-strip">' +
+      '  <span class="m3-flow-node">L1 事实脉络</span><span class="m3-flow-arrow">→</span>' +
+      '  <span class="m3-flow-node">L2 深层意图与规律</span><span class="m3-flow-arrow">→</span>' +
+      '  <span class="m3-flow-node">L3 可沉淀知识卡</span><span class="m3-flow-arrow">→</span>' +
+      '  <span class="m3-flow-node">L4 立即行动清单</span>' +
+      '</div>';
 
     var dualGridHtml =
       '<div class="m3-dual-grid">' +
@@ -107,14 +243,26 @@
       '    <div class="m3-kv-line"><strong>整体节奏：</strong>' + esc(prod.pacingStructure || "") + '</div>' +
       '    <div class="m3-kv-line"><strong>可借鉴制作要点：</strong></div>' +
       '    <ul class="m3-point-list">' + craftListHtml + '</ul>' +
+      '    <div class="m3-kv-line" style="margin-top:4px;"><strong>核心主旨速览：</strong>' + esc(ca.coreMessage || "") + '</div>' +
+      kwHtml +
       '  </div>' +
       '  <div class="m3-view-box is-essence">' +
-      '    <div class="m3-view-title"><span>视角二 · 内容主旨与精华提炼</span><span class="tag ' + (ca.hasSourceText ? "tag-mint" : "tag-steady") + '">' + (ca.hasSourceText ? "基于正文提炼" : "待补正文全文") + '</span></div>' +
-      '    <div class="m3-kv-line"><strong>想表达什么：</strong>' + esc(ca.coreMessage || "") + '</div>' +
-      '    <div class="m3-kv-line"><strong>' + (ca.hasSourceText ? "精华观点 / 考点提炼：" : "建议重点梳理的维度：") + '</strong></div>' +
-      '    <ul class="m3-point-list">' + pointsListHtml + '</ul>' +
+      '    <div class="m3-view-title">' +
+      '      <span>视角二 · 内容四层深度理解（L1–L2）</span>' +
+      '      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' + engineBadge +
+      '        <button type="button" id="btnM3EnhanceAI" class="btn btn-cream btn-sm" style="padding:2px 9px;font-size:11px;"' + (localState.enhancingAI ? " disabled" : "") + '>' + esc(enhanceBtnText) + '</button>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="m3-sub-layer">' +
+      '      <div class="m3-sub-head"><span class="m3-layer-badge is-l1">L1</span><strong>事实脉络还原</strong></div>' +
+      '      <div class="m3-kv-line">' + esc(l1.summary || ca.coreMessage || "") + '</div>' +
+      '      <div class="m3-stage-list">' + l1StagesHtml + '</div>' +
+      '    </div>' +
+      '    <div class="m3-sub-layer">' +
+      '      <div class="m3-sub-head"><span class="m3-layer-badge is-l2">L2</span><strong>深层意图与隐含规律</strong></div>' +
+      '      <div class="m3-intent-list">' + l2Html + '</div>' +
+      '    </div>' +
       quotesHtml +
-      kwHtml +
       fillBodyBtn +
       '  </div>' +
       '</div>';
@@ -132,7 +280,10 @@
       (tagsHtml ? '<div style="display:flex;gap:5px;flex-wrap:wrap;">' + tagsHtml + '</div>' : '') +
       metricsHtml +
       ibHtml +
+      flowStripHtml +
       dualGridHtml +
+      l3SectionHtml +
+      l4SectionHtml +
       '  <div class="m3-formula-box"><strong>可复用结构公式：</strong>' + esc(res.formula) + '</div>' +
       '  <div class="m3-beat-grid">' + beatsHtml + '</div>' +
       '  <div class="m3-boundary-note">' + Chars.renderIcon("info", { size: 14 }) + '<span><strong>数据边界说明：</strong>' + esc(res.boundaryNote) + '</span></div>' +
@@ -332,22 +483,23 @@
       return '<button type="button" class="m3-demo-chip" data-demo-url="' + esc(d.url) + '">' + esc(d.label) + '</button>';
     }).join("") : "";
 
+    var kbListAll = (Store && Store.listKnowledgeCards) ? Store.listKnowledgeCards() : [];
     var analyzerCardHtml =
       '<section class="m3-analyzer-card">' +
       '  <div class="m3-analyzer-head">' +
       '    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
       Chars.renderAvatar("doraemon-bell", { size: 28, alt: "作品拆解" }) +
-      '      <h3 style="font-size:15.5px;font-weight:800;color:var(--ink);">作品链接 & 内容双视角拆解台（现场演示）</h3>' +
-      '      <span class="tag tag-blue">制作视角 + 内容精华</span>' +
+      '      <h3 style="font-size:15.5px;font-weight:800;color:var(--ink);">作品链接 & 四层深度分析台（现场演示）</h3>' +
+      '      <span class="tag tag-blue">通用 L1→L4 推理 + 知识库</span>' +
       '    </div>' +
       '    <button type="button" id="btnToggleM3Extra" class="text-link-btn">' + (localState.showExtraInputs ? "收起互动数据 ▲" : "+ 补填赞/评/藏/转互动数（可选）") + '</button>' +
       '  </div>' +
       '  <div class="m3-analyzer-row">' +
       '    <input type="text" id="m3VideoUrlInput" class="input" value="' + esc(localState.urlInput) + '" placeholder="粘贴抖音 / 小红书 / B站 / 微博图文或视频链接、App 分享口令..." aria-label="作品链接或分享口令" />' +
-      '    <button type="button" id="btnM3AnalyzeVideo" class="btn btn-primary btn-sm">' + Chars.renderIcon("spark", { size: 14 }) + '<span>双视角分析</span></button>' +
+      '    <button type="button" id="btnM3AnalyzeVideo" class="btn btn-primary btn-sm">' + Chars.renderIcon("spark", { size: 14 }) + '<span>深度分析</span></button>' +
       '  </div>' +
       '  <div class="m3-script-row">' +
-      '    <textarea id="m3ExtraScript" class="textarea m3-script-input" placeholder="可选：直接粘贴图文正文 / 面经文字 / 视频口播字幕，系统将同步提炼「核心主旨 + 精华观点/考点 + 金句」（纯本地处理，不编造文中没有的内容）...">' + esc(localState.scriptText) + '</textarea>' +
+      '    <textarea id="m3ExtraScript" class="textarea m3-script-input" placeholder="可选：直接粘贴任意领域正文（面经 / 测评 / 教程 / 复盘 / 字幕），系统将执行「L1 事实脉络 → L2 深层意图与规律 → L3 可沉淀知识卡 → L4 立即行动清单」四层拆解...">' + esc(localState.scriptText) + '</textarea>' +
       '  </div>' +
       '  <div class="m3-demo-chips">' +
       '    <span style="font-size:11.5px;color:var(--ink-3);font-weight:600;">现场一键试测：</span>' + demoChipsHtml +
@@ -361,6 +513,25 @@
       '    <input type="number" id="m3ExtraShares" class="input tabular-nums" value="' + esc(localState.shares) + '" placeholder="转发数" min="0" />' +
       '  </div>' +
       '  <div id="m3AnalyzeResultSlot">' + buildAnalyzeResultHtml(localState.urlResult) + '</div>' +
+      '  <div id="m3KbPanel" class="m3-kb-panel">' +
+      '    <div class="m3-kb-head">' +
+      '      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '        <strong style="font-size:13.5px;color:var(--ink);">个人知识沉淀库</strong>' +
+      '        <span id="m3KbCountBadge" class="tag tag-mint tabular-nums">' + kbListAll.length + ' 张卡片</span>' +
+      '      </div>' +
+      '      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '        <button type="button" id="btnExportAllKbMd" class="btn btn-ghost btn-sm">导出整库 Markdown</button>' +
+      '        <button type="button" id="btnToggleM3Kb" class="text-link-btn">' + (localState.kbExpanded ? "收起 ▲" : "展开 ▼") + '</button>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div id="m3KbBody"' + (localState.kbExpanded ? "" : " hidden") + '>' +
+      '      <div class="m3-kb-toolbar">' +
+      '        <input type="search" id="m3KbSearchInput" class="input" value="' + esc(localState.kbQuery) + '" placeholder="按标题 / 原理 / 标签筛选已沉淀卡片..." aria-label="搜索个人知识沉淀库" />' +
+      '      </div>' +
+      '      <div id="m3KbList">' + buildKbListHtml(localState.kbQuery) + '</div>' +
+      '      <div class="m3-kb-foot">本地持久存储（localStorage）· 预留全栈同步槽位：<code>/api/extract</code> · <code>/api/analyze</code> · <code>/api/knowledge</code></div>' +
+      '    </div>' +
+      '  </div>' +
       '</section>';
 
     container.innerHTML =
@@ -442,7 +613,52 @@
       });
     }
 
-    // -------------------- 视频链接即时分析台事件 --------------------
+    // -------------------- 视频链接即时分析台 & 个人知识沉淀库事件 --------------------
+    function refreshKbListPartial() {
+      var listEl = container.querySelector("#m3KbList");
+      var badgeEl = container.querySelector("#m3KbCountBadge");
+      var all = (Store && Store.listKnowledgeCards) ? Store.listKnowledgeCards() : [];
+      if (badgeEl) badgeEl.textContent = all.length + " 张卡片";
+      if (!listEl) return;
+      listEl.innerHTML = buildKbListHtml(localState.kbQuery);
+      listEl.querySelectorAll("[data-kb-del]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var cid = btn.getAttribute("data-kb-del");
+          if (Store.removeKnowledgeCard(cid)) {
+            global.SMW_APP.toast("已从知识库移除卡片", "ok");
+            refreshKbListPartial();
+            syncL3SaveButtonStates();
+          }
+        });
+      });
+      listEl.querySelectorAll("[data-kb-export]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var cid = btn.getAttribute("data-kb-export");
+          var hit = Store.listKnowledgeCards().find(function (c) { return c.id === cid; });
+          if (hit) {
+            var md = Store.exportKnowledgeMarkdown(hit);
+            downloadMarkdownFile(safeFilename(hit.title) + ".md", md);
+            global.SMW_APP.toast("已导出单张知识卡片 Markdown", "ok");
+          }
+        });
+      });
+    }
+
+    function syncL3SaveButtonStates() {
+      var slotEl = container.querySelector("#m3AnalyzeResultSlot");
+      if (!slotEl || !localState.urlResult || !localState.urlResult.deepAnalysis) return;
+      var cards = localState.urlResult.deepAnalysis.l3KnowledgeCards || [];
+      slotEl.querySelectorAll("[data-save-kcard]").forEach(function (btn) {
+        var idx = Number(btn.getAttribute("data-save-kcard"));
+        var card = cards[idx];
+        var saved = card ? isCardSaved(card) : false;
+        btn.disabled = saved;
+        btn.textContent = saved ? "已入库 ✓" : "存入知识库";
+        btn.classList.toggle("btn-green", saved);
+        btn.classList.toggle("btn-primary", !saved);
+      });
+    }
+
     function bindResultSendBtn() {
       var focusBtn = container.querySelector("#btnFocusScriptInput");
       if (focusBtn) {
@@ -454,6 +670,74 @@
           }
         });
       }
+
+      var aiBtn = container.querySelector("#btnM3EnhanceAI");
+      if (aiBtn && localState.urlResult && localState.urlResult.ok) {
+        aiBtn.addEventListener("click", async function () {
+          var Adapter = global.SMW_ModelAdapter;
+          var cfg = Adapter && Adapter.getConfig ? Adapter.getConfig() : null;
+          if (!cfg || cfg.mode !== "openai_compatible" || !cfg.hasApiKeyInMemory) {
+            global.SMW_APP.toast("请先配置外接模型与临时内存 API Key，再启用 AI 深度推理", "warn");
+            if (global.SMW_APP && global.SMW_APP.openAiModal) global.SMW_APP.openAiModal();
+            return;
+          }
+          var mySeq = Store.nextSeq();
+          localState.enhancingAI = true;
+          var slotEl = container.querySelector("#m3AnalyzeResultSlot");
+          if (slotEl) slotEl.innerHTML = buildAnalyzeResultHtml(localState.urlResult);
+          bindResultSendBtn();
+
+          var activeText = localState.scriptText || (localState.urlResult.parsed && localState.urlResult.parsed.demoHit ? localState.urlResult.parsed.demoHit.sampleScript : "");
+          var aiRes = await global.SMW_VideoAnalyzer.enhanceWithAI(localState.urlResult, activeText);
+          if (Store.getState().buildSeq !== mySeq) return; // 递增序号锁防旧结果覆盖新结果
+          localState.enhancingAI = false;
+          if (aiRes && aiRes.ok && aiRes.result) {
+            localState.urlResult = aiRes.result;
+            global.SMW_APP.toast("已完成 AI 四层深度推理（" + (aiRes.model || "外部模型") + "）", "ok");
+          } else {
+            global.SMW_APP.toast((aiRes && aiRes.message) || "AI 推理未完成，已保留本地规则结果", "warn");
+          }
+          var curSlot = container.querySelector("#m3AnalyzeResultSlot");
+          if (curSlot) curSlot.innerHTML = buildAnalyzeResultHtml(localState.urlResult);
+          bindResultSendBtn();
+        });
+      }
+
+      var slotNow = container.querySelector("#m3AnalyzeResultSlot");
+      if (slotNow && localState.urlResult && localState.urlResult.deepAnalysis) {
+        var kcList = localState.urlResult.deepAnalysis.l3KnowledgeCards || [];
+        slotNow.querySelectorAll("[data-save-kcard]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var idx = Number(btn.getAttribute("data-save-kcard"));
+            var card = kcList[idx];
+            if (!card) return;
+            var saveRes = Store.saveKnowledgeCard(card);
+            if (saveRes.saved) {
+              localState.kbExpanded = true;
+              var kbBody = container.querySelector("#m3KbBody");
+              var kbToggle = container.querySelector("#btnToggleM3Kb");
+              if (kbBody) kbBody.hidden = false;
+              if (kbToggle) kbToggle.textContent = "收起 ▲";
+              global.SMW_APP.toast("已存入个人知识沉淀库", "ok");
+            } else if (saveRes.duplicate) {
+              global.SMW_APP.toast("该卡片已在知识库中（已自动去重）", "warn");
+            }
+            syncL3SaveButtonStates();
+            refreshKbListPartial();
+          });
+        });
+        slotNow.querySelectorAll("[data-export-kcard]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var idx = Number(btn.getAttribute("data-export-kcard"));
+            var card = kcList[idx];
+            if (!card) return;
+            var md = Store.exportKnowledgeMarkdown(card);
+            downloadMarkdownFile(safeFilename(card.title) + ".md", md);
+            global.SMW_APP.toast("已导出知识卡片 Markdown", "ok");
+          });
+        });
+      }
+
       var resSendBtn = container.querySelector("#btnM3AnalyzerSendM5");
       if (!resSendBtn || !localState.urlResult || !localState.urlResult.ok) return;
       resSendBtn.addEventListener("click", function () {
@@ -477,9 +761,43 @@
           if (created) Store.sendHotspotToM5(created.id);
         }
         Modules.switchTo("m5");
-        global.SMW_APP.toast("已将该作品双视角拆解结果送入 M5 仿写发散", "ok");
+        global.SMW_APP.toast("已将该作品深度拆解结果送入 M5 仿写发散", "ok");
       });
     }
+
+    var kbToggleBtn = container.querySelector("#btnToggleM3Kb");
+    if (kbToggleBtn) {
+      kbToggleBtn.addEventListener("click", function () {
+        localState.kbExpanded = !localState.kbExpanded;
+        var kbBody = container.querySelector("#m3KbBody");
+        if (kbBody) kbBody.hidden = !localState.kbExpanded;
+        kbToggleBtn.textContent = localState.kbExpanded ? "收起 ▲" : "展开 ▼";
+      });
+    }
+
+    var kbSearchEl = container.querySelector("#m3KbSearchInput");
+    if (kbSearchEl) {
+      kbSearchEl.addEventListener("input", function (e) {
+        localState.kbQuery = e.target.value;
+        refreshKbListPartial();
+      });
+    }
+
+    var kbExportAllBtn = container.querySelector("#btnExportAllKbMd");
+    if (kbExportAllBtn) {
+      kbExportAllBtn.addEventListener("click", function () {
+        var all = Store.listKnowledgeCards();
+        if (!all.length) {
+          global.SMW_APP.toast("知识库为空，请先存入至少 1 张 L3 卡片", "warn");
+          return;
+        }
+        var md = Store.exportKnowledgeMarkdown(all);
+        downloadMarkdownFile("个人知识沉淀库_" + all.length + "张.md", md);
+        global.SMW_APP.toast("已导出整库 Markdown（" + all.length + " 张卡片）", "ok");
+      });
+    }
+
+    refreshKbListPartial();
 
     function runAnalyzerNow() {
       if (!global.SMW_VideoAnalyzer) return;

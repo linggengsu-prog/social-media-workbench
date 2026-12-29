@@ -9,6 +9,7 @@
   var SKIN_KEY = "smw-skin";
   var ATTR_KEY = "smw-attributions-v1";
   var LOCKED_ANCHOR_KEY = "smw-locked-anchor-v1";
+  var KNOWLEDGE_KEY = "smw-knowledge-base-v1";
 
   function safeJsonParse(raw, fallback) {
     try {
@@ -36,9 +37,12 @@
 
   var savedAttrs = {};
   var savedAnchor = null;
+  var savedKnowledge = [];
   try {
     savedAttrs = safeJsonParse(localStorage.getItem(ATTR_KEY), {}) || {};
     savedAnchor = safeJsonParse(localStorage.getItem(LOCKED_ANCHOR_KEY), null);
+    var parsedKb = safeJsonParse(localStorage.getItem(KNOWLEDGE_KEY), []);
+    savedKnowledge = Array.isArray(parsedKb) ? parsedKb : [];
   } catch (e) {}
 
   var initialHotspots = clone(initialSamples.hotspots || []).map(function (h) {
@@ -61,6 +65,7 @@
     globalPlatform: "all", // all | douyin | xiaohongshu | bilibili | weibo
     skin: savedSkin,
     attributions: savedAttrs,
+    knowledgeBase: savedKnowledge,
     // 跨模块协作草稿（任意门传送）
     m5Draft: {
       selectedHotspotId: (initialSamples.hotspots && initialSamples.hotspots[0]) ? initialSamples.hotspots[0].id : null,
@@ -450,6 +455,127 @@
     emit("reviewChecks");
   }
 
+  function persistKnowledge() {
+    try {
+      localStorage.setItem(KNOWLEDGE_KEY, JSON.stringify(state.knowledgeBase || []));
+    } catch (e) {}
+  }
+
+  function listKnowledgeCards() {
+    return clone(state.knowledgeBase || []);
+  }
+
+  function normalizeKnowledgeCard(card) {
+    card = card || {};
+    var title = String(card.title || "").trim();
+    var sourceTitle = String(card.sourceTitle || "").trim();
+    var tags = Array.isArray(card.tags)
+      ? card.tags.map(function (t) { return String(t || "").trim().replace(/^#/, ""); }).filter(Boolean).slice(0, 8)
+      : [];
+    var actionItems = Array.isArray(card.actionItems)
+      ? card.actionItems.map(function (a) {
+          if (typeof a === "string") return a.trim();
+          if (a && a.action) return String(a.action).trim() + (a.checkCriteria ? "（验收：" + String(a.checkCriteria).trim() + "）" : "");
+          return "";
+        }).filter(Boolean)
+      : [];
+    return {
+      id: String(card.id || ("KB-" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 100))),
+      title: title || "未命名知识卡片",
+      category: String(card.category || "通用方法论").trim(),
+      principle: String(card.principle || "").trim(),
+      framework: String(card.framework || "").trim(),
+      pitfall: String(card.pitfall || "").trim(),
+      actionItems: actionItems,
+      tags: tags,
+      sourceTitle: sourceTitle,
+      sourceUrl: String(card.sourceUrl || "").trim(),
+      sourceAuthor: String(card.sourceAuthor || "").trim(),
+      savedAt: String(card.savedAt || formatNow())
+    };
+  }
+
+  function saveKnowledgeCard(card) {
+    if (!card || !String(card.title || "").trim()) {
+      return { saved: false, duplicate: false, card: null };
+    }
+    var normalized = normalizeKnowledgeCard(card);
+    var dedupeKey = (normalized.title + "|" + normalized.sourceTitle).toLowerCase();
+    var existing = (state.knowledgeBase || []).find(function (item) {
+      return (String(item.title || "").trim() + "|" + String(item.sourceTitle || "").trim()).toLowerCase() === dedupeKey;
+    });
+    if (existing) {
+      return { saved: false, duplicate: true, card: clone(existing) };
+    }
+    state.knowledgeBase.unshift(normalized);
+    persistKnowledge();
+    emit("knowledge");
+    return { saved: true, duplicate: false, card: clone(normalized) };
+  }
+
+  function removeKnowledgeCard(cardId) {
+    if (!cardId) return false;
+    var prevLen = (state.knowledgeBase || []).length;
+    state.knowledgeBase = (state.knowledgeBase || []).filter(function (c) { return c.id !== cardId; });
+    if (state.knowledgeBase.length === prevLen) return false;
+    persistKnowledge();
+    emit("knowledge");
+    return true;
+  }
+
+  function exportKnowledgeMarkdown(cardsOrSingle) {
+    var list = [];
+    if (Array.isArray(cardsOrSingle)) list = cardsOrSingle;
+    else if (cardsOrSingle && typeof cardsOrSingle === "object") list = [cardsOrSingle];
+    else list = state.knowledgeBase || [];
+
+    if (!list.length) {
+      return "# 个人知识沉淀库\n\n> 当前暂无已保存的知识卡片。\n";
+    }
+    var header = list.length === 1
+      ? "# " + (list[0].title || "知识卡片")
+      : "# 个人知识沉淀库（共 " + list.length + " 张卡片）";
+    var blocks = list.map(function (c, idx) {
+      var lines = [];
+      if (list.length > 1) lines.push("## " + (idx + 1) + ". " + (c.title || "未命名卡片"));
+      lines.push("- **分类**：" + (c.category || "通用方法论"));
+      if (c.sourceTitle || c.sourceAuthor) {
+        lines.push("- **来源**：" + (c.sourceTitle || "未注明") + (c.sourceAuthor ? "（" + c.sourceAuthor + "）" : ""));
+      }
+      if (c.sourceUrl) lines.push("- **原链接**：" + c.sourceUrl);
+      if (c.savedAt) lines.push("- **沉淀时间**：" + c.savedAt);
+      lines.push("");
+      if (c.principle) {
+        lines.push((list.length > 1 ? "### " : "## ") + "核心原理");
+        lines.push(c.principle);
+        lines.push("");
+      }
+      if (c.framework) {
+        lines.push((list.length > 1 ? "### " : "## ") + "可复用框架");
+        lines.push(c.framework);
+        lines.push("");
+      }
+      if (c.pitfall) {
+        lines.push((list.length > 1 ? "### " : "## ") + "避坑红线");
+        lines.push(c.pitfall);
+        lines.push("");
+      }
+      if (Array.isArray(c.actionItems) && c.actionItems.length) {
+        lines.push((list.length > 1 ? "### " : "## ") + "行动清单");
+        c.actionItems.forEach(function (act) {
+          lines.push("- [ ] " + (typeof act === "string" ? act : (act.action || "")));
+        });
+        lines.push("");
+      }
+      if (Array.isArray(c.tags) && c.tags.length) {
+        lines.push("标签：" + c.tags.map(function (t) { return "#" + String(t).replace(/^#/, ""); }).join(" "));
+        lines.push("");
+      }
+      return lines.join("\n");
+    });
+    return header + "\n\n" + blocks.join("\n---\n\n");
+  }
+
   function isReviewUnlocked() {
     var gates = (rules.TOPIC_RULES && rules.TOPIC_RULES.reviewGates) || [];
     return gates.length > 0 && gates.every(function (g) {
@@ -482,6 +608,10 @@
     setLockedAnchor: setLockedAnchor,
     setReviewCheck: setReviewCheck,
     isReviewUnlocked: isReviewUnlocked,
-    normalizePlatformId: normalizePlatformId
+    normalizePlatformId: normalizePlatformId,
+    listKnowledgeCards: listKnowledgeCards,
+    saveKnowledgeCard: saveKnowledgeCard,
+    removeKnowledgeCard: removeKnowledgeCard,
+    exportKnowledgeMarkdown: exportKnowledgeMarkdown
   };
 })(window);

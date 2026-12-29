@@ -164,10 +164,64 @@
     }
   }
 
+  async function generateText(options) {
+    options = options || {};
+    if (runtimeConfig.mode !== "openai_compatible") {
+      return { ok: false, reason: "当前处于离线模板模式，请在 AI 模型配置中切换为外接接口模式。" };
+    }
+    if (!memoryApiKey) {
+      return { ok: false, reason: "未填写内存 API Key，请先在 AI 模型配置中填入临时 Key（仅存当前标签页内存）。" };
+    }
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timeoutMs = Number(options.timeoutMs) || 20000;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
+    try {
+      var messages = [];
+      if (options.systemPrompt) {
+        messages.push({ role: "system", content: String(options.systemPrompt) });
+      }
+      messages.push({ role: "user", content: String(options.prompt || "") });
+      var res = await fetch(runtimeConfig.baseURL + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + memoryApiKey
+        },
+        body: JSON.stringify({
+          model: runtimeConfig.model,
+          temperature: typeof options.temperature === "number" ? options.temperature : 0.35,
+          messages: messages
+        }),
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) {
+        return { ok: false, reason: "外接接口返回 HTTP " + res.status + "，已保留本地规则结果。" };
+      }
+      var data = await res.json();
+      var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) {
+        return { ok: false, reason: "外接模型未返回文本内容，已保留本地规则结果。" };
+      }
+      return {
+        ok: true,
+        text: String(content),
+        model: runtimeConfig.model
+      };
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      return {
+        ok: false,
+        reason: "外接模型调用失败（" + (err && err.message ? err.message : "网络或跨域限制") + "），已保留本地规则结果。"
+      };
+    }
+  }
+
   global.SMW_ModelAdapter = {
     STORAGE_KEY: STORAGE_KEY,
     getConfig: getConfig,
     updateConfig: updateConfig,
-    generateTopicAngles: generateTopicAngles
+    generateTopicAngles: generateTopicAngles,
+    generateText: generateText
   };
 })(window);

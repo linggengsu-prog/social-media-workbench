@@ -14,6 +14,18 @@
 (function (global) {
   "use strict";
 
+  var FULLSTACK_API_SLOT = {
+    schemaVersion: "1.0",
+    enabled: false,
+    baseUrl: "",
+    endpoints: {
+      extract: "/api/extract",
+      analyze: "/api/analyze",
+      knowledge: "/api/knowledge"
+    },
+    notes: "预留全栈后端接口契约：启用后由后端抓取正文/转写字幕、执行 DeepAnalysis 并同步个人知识库。"
+  };
+
   var DEMO_LINKS = [
     {
       id: "DEMO-DY",
@@ -457,6 +469,226 @@
     };
   }
 
+  // 通用全领域四层深度推理引擎（L1 事实脉络 → L2 深层意图与隐含规律 → L3 可沉淀知识卡片 → L4 行动清单）
+  function buildDeepAnalysis(title, scriptText, genre, tags, authorName, url, contentA) {
+    var cleanScript = String(scriptText || "").trim();
+    var hasSourceText = Boolean(contentA && contentA.hasSourceText && cleanScript.length >= 12);
+    var keywords = (contentA && contentA.contentKeywords) || extractContentKeywords(title, cleanScript, tags);
+    var safeTitle = String(title || "当前作品").trim();
+    var safeAuthor = String(authorName || "").trim();
+    var safeUrl = String(url || "").trim();
+
+    // 未贴正文：严禁编造具体事实与知识卡片
+    if (!hasSourceText) {
+      return {
+        hasSourceText: false,
+        engineMode: "local_rules",
+        schemaVersion: "1.0",
+        l1Context: {
+          summary: "已识别作品主题「" + safeTitle + "」（" + (genre ? genre.label : "综合内容") + "）；由于尚未获取正文或字幕原文，目前仅提供结构观察框架。",
+          stages: [
+            { stage: "背景/起点", detail: "已从标题与载体中定位主题与切入标签（" + (keywords.length ? keywords.slice(0, 4).join(" / ") : "待补正文提取") + "）。" },
+            { stage: "核心卡点/论点", detail: "需贴入图文正文或视频字幕后，才能准确还原作者遇到的具体问题、核心论据与转折点。" },
+            { stage: "结论/落点", detail: "暂不对未读取的正文做结论推断（零虚构原则），补全原文后可立即生成 L2–L4 深度沉淀。" }
+          ]
+        },
+        l2Intents: [
+          {
+            signal: "意图与受众判断",
+            insight: "标题直接亮出「" + safeTitle.slice(0, 22) + "」，目的是筛选有同类痛点或好奇心的精准人群，降低首屏理解门槛。"
+          },
+          {
+            signal: "证据完整度检查",
+            insight: "阅读经验或干货类作品时，重点核验正文是否给出具体背景、可复现步骤与可验证结果，避免被情绪化结论误导。"
+          }
+        ],
+        l3KnowledgeCards: [],
+        l4ActionItems: [
+          {
+            action: "粘贴作品正文/字幕原文（或后续接入后端 " + FULLSTACK_API_SLOT.endpoints.extract + " 自动抓取）",
+            checkCriteria: "重新运行分析后，L1–L4 全部基于原文实证生成"
+          },
+          {
+            action: "结合自身目标判断这篇内容属于「可抄方法」「避坑提醒」还是「情绪共鸣」",
+            checkCriteria: "明确 1 个值得带入自己知识库或选题池的切入点"
+          }
+        ]
+      };
+    }
+
+    var sents = splitSentences(cleanScript);
+    var firstSent = sents[0] || cleanScript.slice(0, 48);
+    var midSent = sents.length >= 3
+      ? sents.slice(1, sents.length - 1).join("；").slice(0, 120)
+      : (sents[1] || firstSent);
+    var endSent = sents.length >= 2 ? sents[sents.length - 1] : sents[0];
+
+    // 通用语篇信号检测（不写死单一行业，跨求职/数码/效率/生活/测评通用）
+    var hasCausal = /为什么|为啥|原因|排查|定位|底层|本质|其实|关键|核心|追问|思路|逻辑/.test(cleanScript);
+    var hasDigits = /\d+\s*(%|％|w|W|s|S|秒|分钟|小时|天|倍|元|万|k|K|个|条|步|页|种|项|次)/.test(cleanScript);
+    var hasQuant = hasDigits || /数据|指标|量化|对比|实测|提升|降低|百分比|功率|协议|成本|比例|参数/.test(cleanScript);
+    var hasMethod = /首先|第一|第二|第三|步骤|方法|模板|框架|公式|流程|清单|只要|记住|秘诀|拆解/.test(cleanScript);
+    var hasRisk = /不要|别|避免|坑|误区|失败|挂|翻车|踩雷|提醒|注意|切忌|盲目|卡住|废话|乱/.test(cleanScript);
+
+    var l1Summary = "全文围绕「" + safeTitle + "」展开，从" + (hasCausal ? "问题根因" : "实际场景") + "切入，" +
+      (hasMethod ? "给出分点操作思路" : hasDigits ? "摆出关键数值/参数" : hasQuant ? "强调关键证据/指标" : "阐述核心观察") +
+      "，最终落脚到" + (hasRisk ? "避坑提醒与改进动作" : "可复用经验总结") + "。";
+
+    var l1Context = {
+      summary: l1Summary,
+      stages: [
+        { stage: "背景/起点", detail: firstSent },
+        { stage: "核心卡点/论点", detail: midSent },
+        { stage: "结论/落点", detail: endSent }
+      ]
+    };
+
+    var l2Intents = [];
+    if (hasCausal) {
+      l2Intents.push({
+        signal: "归因与排查信号",
+        insight: "作品的价值不只在复述现象，而在揭示「表层结果背后的关键变量」——受众真正买单的是遇到同类异常时如何逐层定位根因的思考路径。"
+      });
+    }
+    if (hasQuant) {
+      l2Intents.push({
+        signal: "量化与证据信号",
+        insight: hasDigits
+          ? "文中出现具体数值或可验证参数，用「基准 vs 结果」替代空泛形容词，显著提升观点的说服力与后续复盘时的可迁移性。"
+          : "文中强调量化指标或可验证证据的重要性，核心意图是提醒受众用「基准 vs 结果」替代空泛表述，让成果与判断经得起追问。"
+      });
+    }
+    if (hasMethod) {
+      l2Intents.push({
+        signal: "结构化方法信号",
+        insight: "作者把原本零散的个人经验压缩成了有序步骤或规则，读者不需要完整复制场景，只需抽取其中的判断顺序即可迁移到自己的任务。"
+      });
+    }
+    if (hasRisk) {
+      l2Intents.push({
+        signal: "风险与避坑信号",
+        insight: "内容划出了明确「无效做法 / 失败边界」，帮你省下试错成本——提炼知识时应把「不要做什么」和「替代动作」成对记录。"
+      });
+    }
+    // 若信号不足 2 条，补充通用认知维度（绝不照抄原句）
+    if (l2Intents.length < 2) {
+      l2Intents.push({
+        signal: "受众与价值定位",
+        insight: "表达聚焦单一痛点而非面面俱到，读者能快速判断「这与我此刻遇到的问题是否相关」，属于轻决策成本的经验输入。"
+      });
+    }
+    if (l2Intents.length < 2) {
+      l2Intents.push({
+        signal: "迁移与复用条件",
+        insight: "将该观点应用到自身场景前，需先对齐前提约束（目标受众、资源边界与验证周期），避免脱离语境生搬硬套。"
+      });
+    }
+    l2Intents = l2Intents.slice(0, 3);
+
+    // 提炼通用知识卡片（L3）
+    var categoryMap = {
+      interview_exp: "经验复盘 / 能力校准",
+      review_compare: "决策判断 / 参数避坑",
+      aesthetic_log: "视觉系统 / 秩序模板",
+      tutorial_tips: "方法论 / 效率工作流",
+      general_share: "认知洞察 / 通用经验"
+    };
+    var cardCategory = (genre && categoryMap[genre.id]) || "通用方法论";
+    var cleanTagBase = keywords.length ? keywords.slice(0, 5) : [genre ? genre.label.split("/")[0].trim() : "通用经验"];
+    if (hasQuant && cleanTagBase.indexOf("量化证据") < 0) cleanTagBase.push("量化证据");
+    if (hasRisk && cleanTagBase.indexOf("避坑清单") < 0) cleanTagBase.push("避坑清单");
+    cleanTagBase = cleanTagBase.slice(0, 6);
+
+    var frameworkText = (hasCausal ? "1. 明确场景与表象问题 → 2. 逐层排查关键变量 → " : "1. 界定目标场景 → 2. 拆解核心执行动作 → ") +
+      (hasQuant ? "3. 用可验证指标/对比确认效果" : "3. 总结边界条件并固化为检查清单");
+
+    var pitfallText = hasRisk
+      ? "警惕停留在表面背诵或盲目套用；务必对照原文指出的反例/失误点，在动手前先完成一次前提自查。"
+      : "避免只记结论不记适用前提；在迁移到不同平台或任务前，先做小范围验证再放大投入。";
+
+    var l4ActionItems = [];
+    if (hasCausal) {
+      l4ActionItems.push({
+        action: "针对文中涉及的核心卡点，补写一段「我遇到类似问题时的排查路径」（先查什么 → 如何验证 → 结果怎样）",
+        checkCriteria: "能在 60 秒内说清 1 个具体因果链，而非只背定义"
+      });
+    }
+    if (hasQuant) {
+      l4ActionItems.push({
+        action: "把自己的相关经历或方案里的模糊描述，改写成「动作 + 对比基准 + 可核验结果」",
+        checkCriteria: "至少补全 1 组可验证数字或客观参数对比"
+      });
+    }
+    if (hasMethod) {
+      l4ActionItems.push({
+        action: "把文中步骤压缩成一页 3–5 条的个人 CheckList，并在下一次同类任务中直接套用",
+        checkCriteria: "实际执行 1 次并回填哪一步最容易漏掉"
+      });
+    }
+    if (hasRisk && l4ActionItems.length < 3) {
+      l4ActionItems.push({
+        action: "对照文中的避坑提醒，检查自己当前方案是否存在同类盲区或遗漏项",
+        checkCriteria: "列出 1 条具体风险点并写出对应补救动作"
+      });
+    }
+    if (l4ActionItems.length < 2) {
+      l4ActionItems.push({
+        action: "用自己的话重写 1 句核心结论，并注明它适用于哪类场景、不适用于哪类场景",
+        checkCriteria: "脱稿可讲清「什么时候该用、什么时候别用」"
+      });
+      l4ActionItems.push({
+        action: "在个人知识沉淀库中为这张卡片打上场景标签，关联至少 1 个本周待办任务",
+        checkCriteria: "可在 M3 知识库中通过关键词秒级搜出"
+      });
+    }
+    l4ActionItems = l4ActionItems.slice(0, 3);
+
+    var shortCardTitle = safeTitle.length > 26 ? safeTitle.slice(0, 26) + "…" : safeTitle;
+    var primaryCard = {
+      id: "KC-" + Date.now().toString(36).toUpperCase() + "-1",
+      title: shortCardTitle + " · 核心方法卡",
+      category: cardCategory,
+      principle: l2Intents[0].insight,
+      framework: frameworkText,
+      pitfall: pitfallText,
+      actionItems: l4ActionItems.map(function (a) { return a.action; }),
+      tags: cleanTagBase,
+      sourceTitle: safeTitle,
+      sourceUrl: safeUrl,
+      sourceAuthor: safeAuthor
+    };
+
+    var l3KnowledgeCards = [primaryCard];
+    if (sents.length >= 3 && l2Intents.length >= 2) {
+      l3KnowledgeCards.push({
+        id: "KC-" + Date.now().toString(36).toUpperCase() + "-2",
+        title: (keywords[0] ? keywords[0] + " · " : "") + "避坑与证据校验卡",
+        category: "核验清单 / 风险边界",
+        principle: l2Intents[1].insight,
+        framework: "验证三问：① 前提条件是否与原文一致？② 是否有客观数据或实例支撑？③ 失败时有没有止损或替代方案？",
+        pitfall: "只看亮点不看边界条件，容易在迁移时踩中「别人有效、自己翻车」的隐性陷阱。",
+        actionItems: [
+          "用上述「验证三问」自查当前手上 1 个最相关的任务或作品草稿",
+          "把核验结果补写到本卡片行动清单中形成个人复盘闭环"
+        ],
+        tags: cleanTagBase.slice(0, 4).concat(["校验清单"]).slice(0, 6),
+        sourceTitle: safeTitle,
+        sourceUrl: safeUrl,
+        sourceAuthor: safeAuthor
+      });
+    }
+
+    return {
+      hasSourceText: true,
+      engineMode: "local_rules",
+      schemaVersion: "1.0",
+      l1Context: l1Context,
+      l2Intents: l2Intents,
+      l3KnowledgeCards: l3KnowledgeCards,
+      l4ActionItems: l4ActionItems
+    };
+  }
+
   function analyzeVideo(payload) {
     payload = payload || {};
     var parsed = parseVideoLink(payload.urlOrText || "");
@@ -537,6 +769,8 @@
           beatOutline: stepsA,
           productionAnalysis: prodA,
           contentAnalysis: contentA,
+          engineMode: "local_rules",
+          deepAnalysis: buildDeepAnalysis(matched.title, activeScript, genreA, matched.tags, matched.accountName, parsed.url || parsed.demoHit.url, contentA),
           matchedWorkId: matched.workId,
           boundaryNote: "当前命中内置演示样本，展示的是项目脱敏示例库与示例文案的真实确定性拆解结果（零虚构实时抓取）。"
         };
@@ -615,6 +849,8 @@
       beatOutline: stepsB,
       productionAnalysis: prodB,
       contentAnalysis: contentB,
+      engineMode: "local_rules",
+      deepAnalysis: buildDeepAnalysis(finalTitle, scriptText, genreB, parsed.extractedTags, parsed.authorName ? "@" + parsed.authorName : "外部导入作品", parsed.url, contentB),
       matchedWorkId: null,
       boundaryNote: contentB.hasSourceText
         ? "内容精华已基于你粘贴的正文/字幕本地确定性提炼（零编造）；受浏览器 CORS（跨源资源共享）限制，后台播放/完播率仍需补填或由后端/WorkBuddy 回填。"
@@ -622,28 +858,84 @@
     };
   }
 
-  // 可选：当用户配置了外接大模型与内存 API Key 时，调用统一适配层做深度语义双视角提炼
+  // 可选：当用户配置了外接大模型与内存 API Key 时，按 DeepAnalysisSchema v1.0 升级四层深度推理
   async function enhanceWithAI(baseResult, scriptText) {
     var Adapter = global.SMW_ModelAdapter;
-    if (!Adapter || !Adapter.getConfig) {
-      return { ok: false, message: "未加载模型适配层，保留本地确定性拆解结果。" };
+    if (!Adapter || !Adapter.getConfig || typeof Adapter.generateText !== "function") {
+      return { ok: false, message: "未加载模型适配层，保留本地通用规则引擎结果。" };
     }
     var cfg = Adapter.getConfig();
     if (cfg.mode !== "openai_compatible" || !cfg.hasApiKeyInMemory) {
-      return { ok: false, message: "尚未在右上角「AI 模型配置」填入外接模型 Key，当前展示本地确定性双视角结果。" };
+      return { ok: false, message: "尚未在右上角「AI 模型配置」填入外接模型 Key，当前使用本地通用规则引擎。" };
     }
-    var prompt = "你是资深社媒内容拆解专家。请严格依据下方给出的标题与正文，分两个视角提炼（严禁编造文中未出现的事实或数据）：\n" +
-      "标题：" + baseResult.title + "\n" +
-      "载体：" + baseResult.mediaTypeLabel + "，体裁：" + baseResult.genre.label + "\n" +
-      "正文/字幕：\n" + String(scriptText || "（未提供正文）").slice(0, 2000) + "\n\n" +
-      "请输出：\n1. 【制作视角】：节奏、排版/镜头风格、2 条可借鉴手法。\n2. 【内容精华】：1 句核心主旨 + 3-5 条关键观点/考点 + 1-2 句金句。";
+    var systemPrompt =
+      "你是跨领域深度内容拆解专家。请严格依据用户给出的标题与正文，输出合法 JSON（不要附加任何多余解释或 Markdown 代码块之外的文字），严禁编造文中未出现的事实、数字或引语。\n" +
+      "JSON Schema v1.0：\n" +
+      '{"l1Context":{"summary":"1句话脉络总结","stages":[{"stage":"背景/起点","detail":""},{"stage":"核心卡点/论点","detail":""},{"stage":"结论/落点","detail":""}]},' +
+      '"l2Intents":[{"signal":"洞察维度名","insight":"超越复述的深层规律与意图分析"}],' +
+      '"l3KnowledgeCards":[{"title":"知识卡片标题","category":"领域分类","principle":"核心原理","framework":"可复用框架","pitfall":"避坑红线","actionItems":["具体行动"],"tags":["标签"]}],' +
+      '"l4ActionItems":[{"action":"可执行动作","checkCriteria":"可验证验收标准"}]}';
+
+    var userPrompt =
+      "标题：" + (baseResult.title || "") + "\n" +
+      "载体：" + (baseResult.mediaTypeLabel || "") + "，体裁：" + ((baseResult.genre && baseResult.genre.label) || "") + "\n" +
+      "正文/字幕：\n" + String(scriptText || "（未提供正文）").slice(0, 3500);
+
     try {
-      var res = await Adapter.generateText({ prompt: prompt });
-      return { ok: true, text: res && res.text ? res.text : String(res || "") };
+      var res = await Adapter.generateText({
+        systemPrompt: systemPrompt,
+        prompt: userPrompt,
+        temperature: 0.3
+      });
+      if (!res || !res.ok || !res.text) {
+        return { ok: false, message: (res && res.reason) || "外接模型未返回有效内容，已保留本地规则结果。" };
+      }
+      var rawText = String(res.text).trim();
+      var fence = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      var jsonStr = fence ? fence[1] : (rawText.match(/\{[\s\S]*\}/) || [rawText])[0];
+      var parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed !== "object" || (!parsed.l1Context && !parsed.l2Intents)) {
+        return { ok: false, message: "外接模型返回结构不符合 DeepAnalysisSchema v1.0，已回退本地规则结果。" };
+      }
+
+      var merged = JSON.parse(JSON.stringify(baseResult));
+      var baseDeep = merged.deepAnalysis || {};
+      var aiCards = Array.isArray(parsed.l3KnowledgeCards)
+        ? parsed.l3KnowledgeCards.slice(0, 3).map(function (c, idx) {
+            return {
+              id: "KC-AI-" + Date.now().toString(36).toUpperCase() + "-" + (idx + 1),
+              title: String(c.title || ("AI 提炼卡片 " + (idx + 1))),
+              category: String(c.category || "AI 深度提炼"),
+              principle: String(c.principle || ""),
+              framework: String(c.framework || ""),
+              pitfall: String(c.pitfall || ""),
+              actionItems: Array.isArray(c.actionItems) ? c.actionItems.map(String) : [],
+              tags: Array.isArray(c.tags) ? c.tags.map(String).slice(0, 6) : [],
+              sourceTitle: merged.title,
+              sourceUrl: (merged.parsed && merged.parsed.url) || "",
+              sourceAuthor: merged.authorName || ""
+            };
+          })
+        : (baseDeep.l3KnowledgeCards || []);
+
+      merged.engineMode = "ai_enhanced";
+      merged.deepAnalysis = {
+        hasSourceText: Boolean(merged.contentAnalysis && merged.contentAnalysis.hasSourceText),
+        engineMode: "ai_enhanced",
+        schemaVersion: "1.0",
+        model: res.model || cfg.model,
+        l1Context: (parsed.l1Context && Array.isArray(parsed.l1Context.stages)) ? parsed.l1Context : baseDeep.l1Context,
+        l2Intents: Array.isArray(parsed.l2Intents) && parsed.l2Intents.length ? parsed.l2Intents.slice(0, 4) : baseDeep.l2Intents,
+        l3KnowledgeCards: aiCards.length ? aiCards : (baseDeep.l3KnowledgeCards || []),
+        l4ActionItems: Array.isArray(parsed.l4ActionItems) && parsed.l4ActionItems.length ? parsed.l4ActionItems.slice(0, 4) : baseDeep.l4ActionItems
+      };
+      return { ok: true, result: merged, model: res.model || cfg.model };
     } catch (err) {
-      return { ok: false, message: "外接模型调用失败，已保留本地确定性结果：" + (err.message || "网络异常") };
+      return { ok: false, message: "外接模型 JSON 解析或调用失败，已保留本地规则结果：" + (err && err.message ? err.message : "格式异常") };
     }
   }
+
+  global.SMW_FULLSTACK_API_SLOT = FULLSTACK_API_SLOT;
 
   global.SMW_VideoAnalyzer = {
     DEMO_LINKS: DEMO_LINKS,

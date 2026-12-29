@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-28（28 项确定性断言）。
+   当前基线：T-01 ~ T-30（30 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -595,6 +595,78 @@
             ok,
             "带正文拆解可提炼 " + res.contentAnalysis.keyPoints.length + " 条精华要点，M3 页面双视角卡片（2/2）正常渲染。",
             "双视角异常：hasText=" + res.contentAnalysis.hasSourceText + ", points=" + res.contentAnalysis.keyPoints.length + ", viewBoxes=" + viewBoxes
+          );
+        }
+      },
+      {
+        id: "T-29",
+        name: "通用全领域四层深度分析（L1–L4）与全栈接口槽位校验",
+        run: function () {
+          var VA = global.SMW_VideoAnalyzer;
+          var slot = global.SMW_FULLSTACK_API_SLOT;
+          var jobRaw = "先问了自我介绍和实习里的 Agent 工作流。重点追问 RAG 召回率低怎么排查！最后提醒不要只会背八股，项目指标一定要量化。";
+          var rJob = VA.analyzeVideo({
+            urlOrText: "https://v.douyin.com/EM7H7pwUmjg/ 看看【26秋招战魂的图文作品】携程agent一面挂",
+            scriptText: jobRaw
+          });
+          var techRaw = "充电头标着 100W 为啥充手机还是很慢？因为线材没带 E-Marker 芯片且不支持 PPS 协议。记住三步排查法：先查协议、再看线材参数、最后测实际功率，避免花冤枉钱。";
+          var rTech = VA.analyzeVideo({
+            urlOrText: "https://www.bilibili.com/video/BV1test999 【快充慢怎么回事】",
+            scriptText: techRaw
+          });
+          var rNoText = VA.analyzeVideo({
+            urlOrText: "https://v.douyin.com/EM7H7pwUmjg/ 看看【26秋招战魂的图文作品】携程agent一面挂"
+          });
+          var dj = rJob.deepAnalysis;
+          var dt = rTech.deepAnalysis;
+          var dn = rNoText.deepAnalysis;
+          var jobNotCopy = Boolean(dj && dj.l2Intents && dj.l2Intents.length >= 2 && jobRaw.indexOf(dj.l2Intents[0].insight) < 0);
+          var jobHonestQuant = Boolean(dj && dj.l2Intents.every(function (x) { return x.insight.indexOf("文中出现具体数值") < 0; }));
+          var techOk = Boolean(dt && dt.l1Context && dt.l1Context.stages.length === 3 && dt.l2Intents.length >= 2 && dt.l3KnowledgeCards.length >= 1 && dt.l4ActionItems.length >= 2);
+          var noTextSafe = Boolean(dn && dn.hasSourceText === false && Array.isArray(dn.l3KnowledgeCards) && dn.l3KnowledgeCards.length === 0);
+          var slotOk = Boolean(slot && slot.endpoints && slot.endpoints.extract === "/api/extract" && slot.endpoints.analyze === "/api/analyze" && slot.endpoints.knowledge === "/api/knowledge");
+          var ok = Boolean(dj && dj.l1Context.stages.length === 3 && dj.l3KnowledgeCards.length >= 1 && dj.l4ActionItems.length >= 2 && jobNotCopy && jobHonestQuant && techOk && noTextSafe && slotOk);
+          return assert(
+            ok,
+            "跨领域（求职复盘 + 数码排障）四层推理均产出 L1(3阶段)/L2(非原句复述洞察且不虚构数值)/L3(知识卡)/L4(验收清单)，无正文零杜撰且全栈 3 槽位齐全。",
+            "四层分析异常：jobNotCopy=" + jobNotCopy + ", jobHonestQuant=" + jobHonestQuant + ", techOk=" + techOk + ", noTextSafe=" + noTextSafe + ", slotOk=" + slotOk
+          );
+        }
+      },
+      {
+        id: "T-30",
+        name: "个人知识沉淀库存取、去重、Markdown 导出与 DOM 面板校验",
+        run: function () {
+          var testCard = {
+            id: "KB-TEST-T30",
+            title: "T30_测试知识卡片",
+            category: "自动化验证",
+            principle: "用可验证指标替代空泛表述。",
+            framework: "1. 定基线 → 2. 做对照 → 3. 留证据",
+            pitfall: "避免只记结论不记前提。",
+            actionItems: ["补充 1 组对比数据"],
+            tags: ["测试", "量化"],
+            sourceTitle: "T30自动化用例",
+            sourceUrl: "https://example.com/t30",
+            sourceAuthor: "@测试作者"
+          };
+          var res1 = Store.saveKnowledgeCard(testCard);
+          var res2 = Store.saveKnowledgeCard(testCard);
+          var md = Store.exportKnowledgeMarkdown(res1.card);
+          var prevId = global.SMW_Modules.getActiveId();
+          var m3El = document.getElementById("view-m3");
+          var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
+          if (m3Def && m3El) m3Def.onEnter(m3El);
+          var hasPanel = Boolean(m3El && m3El.querySelector("#m3KbPanel") && m3El.querySelector("#m3KbSearchInput"));
+          var panelShowsCard = Boolean(m3El && m3El.querySelector("#m3KbList") && m3El.querySelector("#m3KbList").textContent.indexOf("T30_测试知识卡片") >= 0);
+          var removed = Store.removeKnowledgeCard(res1.card ? res1.card.id : "KB-TEST-T30");
+          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
+          var mdOk = md.indexOf("# T30_测试知识卡片") === 0 && md.indexOf("- [ ] ") >= 0;
+          var ok = res1.saved === true && res2.saved === false && res2.duplicate === true && mdOk && hasPanel && panelShowsCard && removed;
+          return assert(
+            ok,
+            "知识卡片写入、重复拦截、Markdown（含 # 标题与 - [ ] 清单）导出、M3 知识库面板渲染及清理全部通过。",
+            "知识库异常：s1=" + res1.saved + ", dup=" + res2.duplicate + ", mdOk=" + mdOk + ", hasPanel=" + hasPanel + ", shows=" + panelShowsCard + ", rm=" + removed
           );
         }
       }
