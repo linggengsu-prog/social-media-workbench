@@ -31,8 +31,6 @@
     collects: "",
     shares: "",
     urlResult: null,
-    kbExpanded: true,
-    kbQuery: "",
     enhancingAI: false
   };
 
@@ -60,45 +58,6 @@
     return Store.listKnowledgeCards().some(function (it) {
       return (String(it.title || "").trim() + "|" + String(it.sourceTitle || "").trim()).toLowerCase() === key;
     });
-  }
-
-  function buildKbListHtml(query) {
-    var list = (Store && Store.listKnowledgeCards) ? Store.listKnowledgeCards() : [];
-    var q = String(query || "").trim().toLowerCase();
-    var filtered = q ? list.filter(function (c) {
-      var hay = [c.title, c.category, c.principle, c.framework, c.pitfall, c.sourceTitle, c.sourceAuthor, (c.tags || []).join(" ")].join(" ").toLowerCase();
-      return hay.indexOf(q) >= 0;
-    }) : list;
-
-    if (!list.length) {
-      return '<div class="m3-kb-empty">还没有沉淀的知识卡片。粘贴作品正文运行分析后，点击 L3 卡片上的「存入知识库」，即可长期留存并一键导出 Markdown。</div>';
-    }
-    if (!filtered.length) {
-      return '<div class="m3-kb-empty">未匹配到包含「' + esc(query) + '」的知识卡片，可清空搜索词查看全部 ' + list.length + ' 张卡片。</div>';
-    }
-
-    return '<div class="m3-kb-grid">' + filtered.map(function (c) {
-      var tagsHtml = (c.tags || []).slice(0, 5).map(function (t) {
-        return '<span class="tag">#' + esc(t) + '</span>';
-      }).join("");
-      return (
-        '<article class="m3-kb-item">' +
-        '  <div class="m3-kcard-head">' +
-        '    <div style="min-width:0;flex:1;">' +
-        '      <div class="m3-kb-title">' + esc(c.title) + '</div>' +
-        '      <div class="m3-kb-meta">' + esc(c.category || "通用方法论") + (c.sourceTitle ? " · 来源：" + esc(c.sourceTitle) : "") + (c.savedAt ? " · " + esc(c.savedAt) : "") + '</div>' +
-        '    </div>' +
-        '    <div style="display:flex;gap:6px;flex-shrink:0;">' +
-        '      <button type="button" class="btn btn-ghost btn-sm" data-kb-export="' + esc(c.id) + '" style="padding:3px 8px;font-size:11px;">导出 MD</button>' +
-        '      <button type="button" class="btn btn-ghost btn-sm" data-kb-del="' + esc(c.id) + '" style="padding:3px 8px;font-size:11px;color:#B4433B;" aria-label="删除知识卡片">删除</button>' +
-        '    </div>' +
-        '  </div>' +
-        (c.principle ? '<div class="m3-kv-line"><strong>原理：</strong>' + esc(c.principle) + '</div>' : '') +
-        (c.framework ? '<div class="m3-kv-line"><strong>框架：</strong>' + esc(c.framework) + '</div>' : '') +
-        (tagsHtml ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;">' + tagsHtml + '</div>' : '') +
-        '</article>'
-      );
-    }).join("") + '</div>';
   }
 
   function buildAnalyzeResultHtml(res) {
@@ -513,23 +472,15 @@
       '    <input type="number" id="m3ExtraShares" class="input tabular-nums" value="' + esc(localState.shares) + '" placeholder="转发数" min="0" />' +
       '  </div>' +
       '  <div id="m3AnalyzeResultSlot">' + buildAnalyzeResultHtml(localState.urlResult) + '</div>' +
-      '  <div id="m3KbPanel" class="m3-kb-panel">' +
-      '    <div class="m3-kb-head">' +
-      '      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-      '        <strong style="font-size:13.5px;color:var(--ink);">个人知识沉淀库</strong>' +
-      '        <span id="m3KbCountBadge" class="tag tag-mint tabular-nums">' + kbListAll.length + ' 张卡片</span>' +
-      '      </div>' +
-      '      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-      '        <button type="button" id="btnExportAllKbMd" class="btn btn-ghost btn-sm">导出整库 Markdown</button>' +
-      '        <button type="button" id="btnToggleM3Kb" class="text-link-btn">' + (localState.kbExpanded ? "收起 ▲" : "展开 ▼") + '</button>' +
-      '      </div>' +
+      '  <div id="m3KbBar" class="m3-kb-bar">' +
+      '    <div class="m3-kb-bar-left">' +
+      Chars.renderIcon("book", { size: 15 }) +
+      '      <span>个人知识库已沉淀</span>' +
+      '      <span id="m3KbCountBadge" class="tag tag-mint tabular-nums">' + kbListAll.length + ' 张卡片</span>' +
       '    </div>' +
-      '    <div id="m3KbBody"' + (localState.kbExpanded ? "" : " hidden") + '>' +
-      '      <div class="m3-kb-toolbar">' +
-      '        <input type="search" id="m3KbSearchInput" class="input" value="' + esc(localState.kbQuery) + '" placeholder="按标题 / 原理 / 标签筛选已沉淀卡片..." aria-label="搜索个人知识沉淀库" />' +
-      '      </div>' +
-      '      <div id="m3KbList">' + buildKbListHtml(localState.kbQuery) + '</div>' +
-      '      <div class="m3-kb-foot">本地持久存储（localStorage）· 预留全栈同步槽位：<code>/api/extract</code> · <code>/api/analyze</code> · <code>/api/knowledge</code></div>' +
+      '    <div class="m3-kb-bar-right">' +
+      '      <button type="button" id="btnExportAllKbMd" class="btn btn-ghost btn-sm">导出整库 MD</button>' +
+      '      <button type="button" id="btnM3GotoM6" class="btn btn-cream btn-sm">前往 06 个人知识库管理 →</button>' +
       '    </div>' +
       '  </div>' +
       '</section>';
@@ -613,35 +564,11 @@
       });
     }
 
-    // -------------------- 视频链接即时分析台 & 个人知识沉淀库事件 --------------------
-    function refreshKbListPartial() {
-      var listEl = container.querySelector("#m3KbList");
+    // -------------------- 视频链接即时分析台 & 个人知识库快捷入口事件 --------------------
+    function refreshKbBadge() {
       var badgeEl = container.querySelector("#m3KbCountBadge");
       var all = (Store && Store.listKnowledgeCards) ? Store.listKnowledgeCards() : [];
       if (badgeEl) badgeEl.textContent = all.length + " 张卡片";
-      if (!listEl) return;
-      listEl.innerHTML = buildKbListHtml(localState.kbQuery);
-      listEl.querySelectorAll("[data-kb-del]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var cid = btn.getAttribute("data-kb-del");
-          if (Store.removeKnowledgeCard(cid)) {
-            global.SMW_APP.toast("已从知识库移除卡片", "ok");
-            refreshKbListPartial();
-            syncL3SaveButtonStates();
-          }
-        });
-      });
-      listEl.querySelectorAll("[data-kb-export]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var cid = btn.getAttribute("data-kb-export");
-          var hit = Store.listKnowledgeCards().find(function (c) { return c.id === cid; });
-          if (hit) {
-            var md = Store.exportKnowledgeMarkdown(hit);
-            downloadMarkdownFile(safeFilename(hit.title) + ".md", md);
-            global.SMW_APP.toast("已导出单张知识卡片 Markdown", "ok");
-          }
-        });
-      });
     }
 
     function syncL3SaveButtonStates() {
@@ -713,17 +640,12 @@
             if (!card) return;
             var saveRes = Store.saveKnowledgeCard(card);
             if (saveRes.saved) {
-              localState.kbExpanded = true;
-              var kbBody = container.querySelector("#m3KbBody");
-              var kbToggle = container.querySelector("#btnToggleM3Kb");
-              if (kbBody) kbBody.hidden = false;
-              if (kbToggle) kbToggle.textContent = "收起 ▲";
-              global.SMW_APP.toast("已存入个人知识沉淀库", "ok");
+              global.SMW_APP.toast("已存入「06 个人知识库」，可前往编辑与打钩复盘", "ok");
             } else if (saveRes.duplicate) {
-              global.SMW_APP.toast("该卡片已在知识库中（已自动去重）", "warn");
+              global.SMW_APP.toast("该卡片已在「06 个人知识库」中（已自动去重）", "warn");
             }
             syncL3SaveButtonStates();
-            refreshKbListPartial();
+            refreshKbBadge();
           });
         });
         slotNow.querySelectorAll("[data-export-kcard]").forEach(function (btn) {
@@ -765,21 +687,10 @@
       });
     }
 
-    var kbToggleBtn = container.querySelector("#btnToggleM3Kb");
-    if (kbToggleBtn) {
-      kbToggleBtn.addEventListener("click", function () {
-        localState.kbExpanded = !localState.kbExpanded;
-        var kbBody = container.querySelector("#m3KbBody");
-        if (kbBody) kbBody.hidden = !localState.kbExpanded;
-        kbToggleBtn.textContent = localState.kbExpanded ? "收起 ▲" : "展开 ▼";
-      });
-    }
-
-    var kbSearchEl = container.querySelector("#m3KbSearchInput");
-    if (kbSearchEl) {
-      kbSearchEl.addEventListener("input", function (e) {
-        localState.kbQuery = e.target.value;
-        refreshKbListPartial();
+    var gotoM6Btn = container.querySelector("#btnM3GotoM6");
+    if (gotoM6Btn) {
+      gotoM6Btn.addEventListener("click", function () {
+        Modules.switchTo("m6");
       });
     }
 
@@ -797,7 +708,7 @@
       });
     }
 
-    refreshKbListPartial();
+    refreshKbBadge();
 
     function runAnalyzerNow() {
       if (!global.SMW_VideoAnalyzer) return;

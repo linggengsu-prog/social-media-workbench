@@ -15,7 +15,7 @@
   var Adapter = global.SMW_ModelAdapter;
   var SelfTest = global.SMW_SelfTest;
 
-  var lastSelfTestSummary = "30/30 通过";
+  var lastSelfTestSummary = "32/32 通过";
 
   function esc(s) {
     return String(s === undefined || s === null ? "" : s)
@@ -110,6 +110,18 @@
       } else {
         m2Badge.textContent = "02";
         m2Badge.className = "nav-step";
+      }
+    }
+
+    var m6Badge = document.getElementById("badgeM6");
+    if (m6Badge && typeof Store.listKnowledgeCards === "function") {
+      var kbCount = Store.listKnowledgeCards().length;
+      if (kbCount > 0) {
+        m6Badge.textContent = kbCount + " 张";
+        m6Badge.className = "nav-badge";
+      } else {
+        m6Badge.textContent = "06";
+        m6Badge.className = "nav-step";
       }
     }
 
@@ -278,6 +290,7 @@
       }).join("");
     }
     if (openModal) document.getElementById("selfTestModalMask").hidden = false;
+    syncProgressAndBadges();
     return report;
   }
 
@@ -378,7 +391,7 @@
     try {
       var qs = new URLSearchParams(global.location.search || "");
       var m = qs.get("module");
-      if (m && ["m0", "m1", "m2", "m3", "m4", "m5"].indexOf(m) >= 0) initialModule = m;
+      if (m && ["m0", "m1", "m2", "m3", "m4", "m5", "m6"].indexOf(m) >= 0) initialModule = m;
       if (qs.get("autorun") === "selftest") autoSelfTest = true;
     } catch (e) {}
 

@@ -70,6 +70,7 @@
   <script src="modules/m3-strategy.js" defer></script>
   <script src="modules/m4-dashboard.js" defer></script>
   <script src="modules/m5-topics.js" defer></script>
+  <script src="modules/m6-knowledge.js" defer></script>
   <script src="scripts/app.js" defer></script>
 </head>
 <body>
@@ -128,6 +129,14 @@
           <span class="nav-label">选题发散与导出</span>
           <span id="badgeM5" class="nav-step">05</span>
         </button>
+
+        <div class="nav-section-label" style="margin-top:8px;">知识资产</div>
+
+        <button type="button" class="nav-btn" data-module-id="m6">
+          <span class="nav-icon-slot" data-icon="book"></span>
+          <span class="nav-label">个人知识库</span>
+          <span id="badgeM6" class="nav-step">06</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -163,7 +172,7 @@
         </div>
 
         <div class="topbar-right">
-          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-20）" aria-label="规则自检"></button>
+          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-32）" aria-label="规则自检"></button>
           <button type="button" id="btnTopModelChip" class="btn btn-icon btn-ghost" title="AI 模型适配层配置（离线模板模式）" aria-label="AI 引擎配置"></button>
           <button type="button" id="btnTopImport" class="btn btn-primary btn-sm">+ 导入新数据</button>
           <span id="topSparkleSlot" class="hide-mobile"></span>
@@ -178,6 +187,7 @@
         <section id="view-m3" class="module-view" hidden aria-label="03 拆解与模式决策"></section>
         <section id="view-m4" class="module-view" hidden aria-label="04 多平台复盘看板"></section>
         <section id="view-m5" class="module-view" hidden aria-label="05 选题发散与导出"></section>
+        <section id="view-m6" class="module-view" hidden aria-label="06 个人知识库"></section>
       </main>
     </div>
   </div>
@@ -204,7 +214,7 @@
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="selfTestModalTitle">
       <div class="card-head">
         <div class="card-title-group">
-          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-20）</h2>
+          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-32）</h2>
           <span id="selfTestSummaryChip" class="tag tag-mint">待运行</span>
         </div>
         <div class="toolbar-group">

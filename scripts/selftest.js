@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-30（30 项确定性断言）。
+   当前基线：T-01 ~ T-32（32 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -635,8 +635,11 @@
       },
       {
         id: "T-30",
-        name: "个人知识沉淀库存取、去重、Markdown 导出与 DOM 面板校验",
+        name: "个人知识库存取、去重、Markdown 勾选态导出与 M3/M6 渲染校验",
         run: function () {
+          var prevKb = Store.listKnowledgeCards();
+          var prevRaw = null;
+          try { prevRaw = localStorage.getItem("smw-knowledge-base-v1"); } catch (e) {}
           var testCard = {
             id: "KB-TEST-T30",
             title: "T30_测试知识卡片",
@@ -644,7 +647,8 @@
             principle: "用可验证指标替代空泛表述。",
             framework: "1. 定基线 → 2. 做对照 → 3. 留证据",
             pitfall: "避免只记结论不记前提。",
-            actionItems: ["补充 1 组对比数据"],
+            personalNote: "T30 个人批注",
+            actionItems: [{ text: "补充 1 组对比数据", done: true }, { text: "写复盘总结", done: false }],
             tags: ["测试", "量化"],
             sourceTitle: "T30自动化用例",
             sourceUrl: "https://example.com/t30",
@@ -657,16 +661,108 @@
           var m3El = document.getElementById("view-m3");
           var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
           if (m3Def && m3El) m3Def.onEnter(m3El);
-          var hasPanel = Boolean(m3El && m3El.querySelector("#m3KbPanel") && m3El.querySelector("#m3KbSearchInput"));
-          var panelShowsCard = Boolean(m3El && m3El.querySelector("#m3KbList") && m3El.querySelector("#m3KbList").textContent.indexOf("T30_测试知识卡片") >= 0);
+          var hasM3Bar = Boolean(m3El && m3El.querySelector("#m3KbBar") && m3El.querySelector("#btnM3GotoM6"));
+          var m6El = document.getElementById("view-m6");
+          var m6Def = global.SMW_Modules.list().find(function (m) { return m.id === "m6"; });
+          if (m6Def && m6El) m6Def.onEnter(m6El);
+          var m6ShowsCard = Boolean(m6El && m6El.querySelector("#m6CardGrid") && m6El.querySelector("#m6CardGrid").textContent.indexOf("T30_测试知识卡片") >= 0);
           var removed = Store.removeKnowledgeCard(res1.card ? res1.card.id : "KB-TEST-T30");
-          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
-          var mdOk = md.indexOf("# T30_测试知识卡片") === 0 && md.indexOf("- [ ] ") >= 0;
-          var ok = res1.saved === true && res2.saved === false && res2.duplicate === true && mdOk && hasPanel && panelShowsCard && removed;
+          Store.getState().knowledgeBase = prevKb;
+          try {
+            if (prevRaw === null) localStorage.removeItem("smw-knowledge-base-v1");
+            else localStorage.setItem("smw-knowledge-base-v1", prevRaw);
+          } catch (e) {}
+          if (prevId && prevId !== "m3" && prevId !== "m6") global.SMW_Modules.switchTo(prevId);
+          var mdOk = md.indexOf("# T30_测试知识卡片") === 0 && md.indexOf("- [x] ") >= 0 && md.indexOf("- [ ] ") >= 0 && md.indexOf("个人复盘笔记") >= 0;
+          var ok = res1.saved === true && res2.saved === false && res2.duplicate === true && mdOk && hasM3Bar && m6ShowsCard && removed;
           return assert(
             ok,
-            "知识卡片写入、重复拦截、Markdown（含 # 标题与 - [ ] 清单）导出、M3 知识库面板渲染及清理全部通过。",
-            "知识库异常：s1=" + res1.saved + ", dup=" + res2.duplicate + ", mdOk=" + mdOk + ", hasPanel=" + hasPanel + ", shows=" + panelShowsCard + ", rm=" + removed
+            "知识卡片写入、去重拦截、Markdown（含 - [x]/- [ ] 与个人笔记）导出、M3 快捷条与 M6 独立视图渲染全部通过。",
+            "知识库异常：s1=" + res1.saved + ", dup=" + res2.duplicate + ", mdOk=" + mdOk + ", hasM3Bar=" + hasM3Bar + ", m6Shows=" + m6ShowsCard + ", rm=" + removed
+          );
+        }
+      },
+      {
+        id: "T-31",
+        name: "M6 精细化能力锁：3 张脱敏示范卡、编辑置顶、L4 勾选与清空示例不误删",
+        run: function () {
+          var prevKb = Store.listKnowledgeCards();
+          var prevRaw = null;
+          try { prevRaw = localStorage.getItem("smw-knowledge-base-v1"); } catch (e) {}
+
+          var demoCnt = (Store.DEMO_KNOWLEDGE_CARDS || []).length;
+          Store.getState().knowledgeBase = [];
+          var restored = Store.restoreDemoKnowledgeCards();
+          var userSave = Store.saveKnowledgeCard({
+            title: "T31_用户专属沉淀",
+            category: "我的测试",
+            principle: "测试用户卡片不被清空示例误删",
+            actionItems: [{ text: "执行一次验证", done: false }],
+            origin: "user"
+          });
+          var editRes = Store.updateKnowledgeCard(userSave.card.id, { personalNote: "T31 复盘笔记已更新" });
+          var pinRes = Store.toggleKnowledgePin(userSave.card.id);
+          var chkRes = Store.toggleKnowledgeActionItem(userSave.card.id, 0);
+          var clearedDemo = Store.clearDemoKnowledgeCards();
+          var afterClear = Store.listKnowledgeCards();
+          var userKept = afterClear.length === 1 && afterClear[0].id === userSave.card.id && afterClear[0].pinned === true && afterClear[0].actionItems[0].done === true && afterClear[0].personalNote === "T31 复盘笔记已更新";
+
+          // 还原状态与 localStorage
+          Store.getState().knowledgeBase = prevKb;
+          try {
+            if (prevRaw === null) localStorage.removeItem("smw-knowledge-base-v1");
+            else localStorage.setItem("smw-knowledge-base-v1", prevRaw);
+          } catch (e) {}
+
+          var ok = demoCnt === 3 && restored === 3 && editRes.ok && pinRes.ok && chkRes.ok && clearedDemo === 3 && userKept;
+          return assert(
+            ok,
+            "3 张示范卡恢复、用户卡编辑笔记/置顶/L4 勾选持久化及清空示例不误删用户卡全部通过。",
+            "M6 能力异常：demoCnt=" + demoCnt + ", restored=" + restored + ", cleared=" + clearedDemo + ", userKept=" + userKept
+          );
+        }
+      },
+      {
+        id: "T-32",
+        name: "M6 侧边栏入口、JSON 备份导出与去重回导、隐藏文件输入框校验",
+        run: function () {
+          var prevKb = Store.listKnowledgeCards();
+          var prevRaw = null;
+          var prevHotspots = Store.getState().hotspots.slice();
+          var prevSel = Store.getState().m5Draft.selectedHotspotId;
+          try { prevRaw = localStorage.getItem("smw-knowledge-base-v1"); } catch (e) {}
+
+          var navBtn = document.querySelector('[data-module-id="m6"]');
+          var badge = document.getElementById("badgeM6");
+          var prevId = global.SMW_Modules.getActiveId();
+          var m6El = document.getElementById("view-m6");
+          var m6Def = global.SMW_Modules.list().find(function (m) { return m.id === "m6"; });
+          if (m6Def && m6El) m6Def.onEnter(m6El);
+
+          var fileInp = m6El ? m6El.querySelector("#m6JsonFileInput") : null;
+          var fileHidden = Boolean(fileInp && global.getComputedStyle(fileInp).display === "none");
+          var hasKpi = Boolean(m6El && m6El.querySelector(".m6-kpi-strip"));
+          var hasSearch = Boolean(m6El && m6El.querySelector("#m6SearchInput"));
+
+          var backup = Store.exportKnowledgeJson();
+          var impDup = Store.importKnowledgeJson("\uFEFF" + JSON.stringify(backup));
+          var impNew = Store.importKnowledgeJson(JSON.stringify([{ title: "T32_新导入卡片", category: "测试导入", principle: "JSON 回导验证" }]));
+
+          // 还原状态
+          Store.getState().knowledgeBase = prevKb;
+          Store.getState().hotspots = prevHotspots;
+          Store.getState().m5Draft.selectedHotspotId = prevSel;
+          try {
+            if (prevRaw === null) localStorage.removeItem("smw-knowledge-base-v1");
+            else localStorage.setItem("smw-knowledge-base-v1", prevRaw);
+          } catch (e) {}
+          if (prevId && prevId !== "m6") global.SMW_Modules.switchTo(prevId);
+
+          var ok = Boolean(navBtn && badge && fileHidden && hasKpi && hasSearch && backup.schemaVersion === "1.0" && impDup.added === 0 && impDup.duplicated === backup.total && impNew.added === 1);
+          return assert(
+            ok,
+            "侧边栏 06 入口、隐藏 JSON 文件框、KPI 与搜索栏、BOM 兼容 JSON 备份去重回导（重复 " + impDup.duplicated + " / 新增 " + impNew.added + "）全部通过。",
+            "M6 集成异常：nav=" + Boolean(navBtn) + ", fileHidden=" + fileHidden + ", impDup=" + impDup.added + "/" + impDup.duplicated + ", impNew=" + impNew.added
           );
         }
       }

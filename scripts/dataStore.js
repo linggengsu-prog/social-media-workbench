@@ -35,15 +35,90 @@
     else if (lsSkin && validSkins.indexOf(lsSkin) >= 0) savedSkin = lsSkin;
   } catch (e) {}
 
+  var DEMO_KNOWLEDGE_CARDS = [
+    {
+      id: "KB-DEMO-001",
+      title: "Agent 面试排查链路与指标量化法",
+      category: "经验复盘 / 能力校准",
+      principle: "面试官考察的不是背诵名词定义，而是遇到检索召回异常或结果波动时，你能否沿「现象→假设→变量→验证」逐层定位根因。",
+      framework: "1. 明确场景与输入输出基线 → 2. 分层排查召回/重排/提示词变量 → 3. 用可核验指标（召回率、耗时、通过率）呈现前后对比。",
+      pitfall: "警惕只罗列技术栈名称或复述八股结论；缺少失败案例与对比基准时，项目亮点很难建立可信度。",
+      personalNote: "脱敏示范笔记：把过往实习项目中最常被追问的 1 个故障排查过程按「问题→假设→动作→结果」写透，准备 60 秒精炼口述版。",
+      actionItems: [
+        { text: "梳理 1 个核心项目中的排查路径并写出 3 层定位步骤", done: true },
+        { text: "补齐该项目优化前后的至少 1 组可验证量化指标", done: false },
+        { text: "对照「假设→验证→止损」自检一次模拟追问", done: false }
+      ],
+      tags: ["求职复盘", "Agent", "排查链路", "量化证据"],
+      sourceTitle: "携程agent一面挂（脱敏示例）",
+      sourceUrl: "",
+      sourceAuthor: "@26秋招战魂（脱敏示例）",
+      pinned: true,
+      origin: "demo",
+      savedAt: "2026-12-29 10:00",
+      updatedAt: "2026-12-29 10:00"
+    },
+    {
+      id: "KB-DEMO-002",
+      title: "百瓦快充协议三端匹配避坑表",
+      category: "决策判断 / 参数避坑",
+      principle: "快充功率由「充电头（水泵）× 数据线（水管）× 手机（水桶）」三端共同支持的最低协议上限决定，任一环掉队都会被锁在低档功率。",
+      framework: "1. 先查手机端支持的快充协议（PD / PPS / 私有协议） → 2. 再核对线材是否带 E-Marker 芯片 → 3. 最后按峰值功率+裕量选购充电头。",
+      pitfall: "切忌只盯着充电头详情页的「100W」大字下单；忽略数据线额定电流或协议兼容性最容易花冤枉钱。",
+      personalNote: "脱敏示范笔记：买充电套装前先列 3 行参数对照，把「最大功率」换成「设备握手功率」做比较。",
+      actionItems: [
+        { text: "核对主力手机与笔记本的快充协议规格页", done: false },
+        { text: "检查现有备用数据线是否标注 5A 或 E-Marker", done: false }
+      ],
+      tags: ["数码避坑", "快充协议", "参数核验"],
+      sourceTitle: "100W 充电头充手机还是很慢？（脱敏示例）",
+      sourceUrl: "https://www.bilibili.com/video/BV1DX005kW9z",
+      sourceAuthor: "@数码拆解君（脱敏示例）",
+      pinned: false,
+      origin: "demo",
+      savedAt: "2026-12-28 19:30",
+      updatedAt: "2026-12-28 19:30"
+    },
+    {
+      id: "KB-DEMO-003",
+      title: "AI 日报双约束提示词模板",
+      category: "方法论 / 效率工作流",
+      principle: "输出空洞的根因通常是缺少「受众视角」与「反例边界」；同时给出读对象和不要什么，模型会立即收敛到高信息密度表达。",
+      framework: "背景输入（受众+场景+关键数据） → 反例约束（列 1 段最讨厌的空话模板） → 输出格式（结论先行+三列对比+下周动作）。",
+      pitfall: "避免只写「帮我写得专业一点」这类抽象修饰词；抽象目标无法约束输出结构。",
+      personalNote: "脱敏示范笔记：把周报固定字段保存为文本片段，每次只替换本周 3 条事实结果即可复用。",
+      actionItems: [
+        { text: "准备 1 段自己最常踩的「废话周报反例」存入模板", done: true },
+        { text: "在本周复盘汇报中实测一次双约束提示词并记录修改耗时", done: false }
+      ],
+      tags: ["效率工作流", "提示词", "AI办公", "模板"],
+      sourceTitle: "用 AI 写日报前先加这两句背景（脱敏示例）",
+      sourceUrl: "https://www.douyin.com/video/7453001001",
+      sourceAuthor: "@阿哲效率实验室（脱敏示例）",
+      pinned: false,
+      origin: "demo",
+      savedAt: "2026-12-27 21:15",
+      updatedAt: "2026-12-27 21:15"
+    }
+  ];
+
   var savedAttrs = {};
   var savedAnchor = null;
   var savedKnowledge = [];
   try {
     savedAttrs = safeJsonParse(localStorage.getItem(ATTR_KEY), {}) || {};
     savedAnchor = safeJsonParse(localStorage.getItem(LOCKED_ANCHOR_KEY), null);
-    var parsedKb = safeJsonParse(localStorage.getItem(KNOWLEDGE_KEY), []);
-    savedKnowledge = Array.isArray(parsedKb) ? parsedKb : [];
-  } catch (e) {}
+    var rawKb = localStorage.getItem(KNOWLEDGE_KEY);
+    if (rawKb === null) {
+      savedKnowledge = clone(DEMO_KNOWLEDGE_CARDS);
+      localStorage.setItem(KNOWLEDGE_KEY, JSON.stringify(savedKnowledge));
+    } else {
+      var parsedKb = safeJsonParse(rawKb, []);
+      savedKnowledge = Array.isArray(parsedKb) ? parsedKb : [];
+    }
+  } catch (e) {
+    savedKnowledge = clone(DEMO_KNOWLEDGE_CARDS);
+  }
 
   var initialHotspots = clone(initialSamples.hotspots || []).map(function (h) {
     return Object.assign({ origin: "demo" }, h);
@@ -461,38 +536,71 @@
     } catch (e) {}
   }
 
-  function listKnowledgeCards() {
-    return clone(state.knowledgeBase || []);
+  function normalizeActionItem(item) {
+    if (typeof item === "string") {
+      var t = item.trim();
+      return t ? { text: t, done: false } : null;
+    }
+    if (item && typeof item === "object") {
+      var text = String(item.text || item.action || "").trim();
+      if (!text) return null;
+      if (item.checkCriteria && String(item.checkCriteria).trim() && text.indexOf("验收：") < 0) {
+        text += "（验收：" + String(item.checkCriteria).trim() + "）";
+      }
+      return { text: text, done: Boolean(item.done) };
+    }
+    return null;
   }
 
   function normalizeKnowledgeCard(card) {
     card = card || {};
     var title = String(card.title || "").trim();
     var sourceTitle = String(card.sourceTitle || "").trim();
-    var tags = Array.isArray(card.tags)
-      ? card.tags.map(function (t) { return String(t || "").trim().replace(/^#/, ""); }).filter(Boolean).slice(0, 8)
-      : [];
+    var tags = [];
+    if (Array.isArray(card.tags)) {
+      tags = card.tags.map(function (t) { return String(t || "").trim().replace(/^#/, ""); }).filter(Boolean).slice(0, 10);
+    } else if (typeof card.tags === "string" && card.tags.trim()) {
+      tags = card.tags.split(/[,，、;；\s]+/).map(function (t) { return t.trim().replace(/^#/, ""); }).filter(Boolean).slice(0, 10);
+    }
     var actionItems = Array.isArray(card.actionItems)
-      ? card.actionItems.map(function (a) {
-          if (typeof a === "string") return a.trim();
-          if (a && a.action) return String(a.action).trim() + (a.checkCriteria ? "（验收：" + String(a.checkCriteria).trim() + "）" : "");
-          return "";
-        }).filter(Boolean)
-      : [];
+      ? card.actionItems.map(normalizeActionItem).filter(Boolean)
+      : (typeof card.actionItems === "string" && card.actionItems.trim()
+          ? card.actionItems.split(/\r?\n/).map(normalizeActionItem).filter(Boolean)
+          : []);
+    var origin = (card.origin === "demo" || card.origin === "import" || card.origin === "user")
+      ? card.origin
+      : "user";
+    var savedAt = String(card.savedAt || formatNow());
     return {
       id: String(card.id || ("KB-" + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 100))),
       title: title || "未命名知识卡片",
-      category: String(card.category || "通用方法论").trim(),
+      category: String(card.category || "通用方法论").trim() || "通用方法论",
       principle: String(card.principle || "").trim(),
       framework: String(card.framework || "").trim(),
       pitfall: String(card.pitfall || "").trim(),
+      personalNote: String(card.personalNote || "").trim(),
       actionItems: actionItems,
       tags: tags,
       sourceTitle: sourceTitle,
       sourceUrl: String(card.sourceUrl || "").trim(),
       sourceAuthor: String(card.sourceAuthor || "").trim(),
-      savedAt: String(card.savedAt || formatNow())
+      pinned: Boolean(card.pinned),
+      origin: origin,
+      savedAt: savedAt,
+      updatedAt: String(card.updatedAt || savedAt)
     };
+  }
+
+  function sortKnowledgeList(arr) {
+    return (arr || []).slice().sort(function (a, b) {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return String(b.savedAt || "").localeCompare(String(a.savedAt || ""));
+    });
+  }
+
+  function listKnowledgeCards() {
+    var normalized = (state.knowledgeBase || []).map(normalizeKnowledgeCard);
+    return clone(sortKnowledgeList(normalized));
   }
 
   function saveKnowledgeCard(card) {
@@ -505,12 +613,53 @@
       return (String(item.title || "").trim() + "|" + String(item.sourceTitle || "").trim()).toLowerCase() === dedupeKey;
     });
     if (existing) {
-      return { saved: false, duplicate: true, card: clone(existing) };
+      return { saved: false, duplicate: true, card: clone(normalizeKnowledgeCard(existing)) };
     }
     state.knowledgeBase.unshift(normalized);
     persistKnowledge();
     emit("knowledge");
     return { saved: true, duplicate: false, card: clone(normalized) };
+  }
+
+  function updateKnowledgeCard(cardId, patch) {
+    if (!cardId || !patch) return { ok: false, card: null };
+    var idx = (state.knowledgeBase || []).findIndex(function (c) { return c.id === cardId; });
+    if (idx < 0) return { ok: false, card: null };
+    var current = normalizeKnowledgeCard(state.knowledgeBase[idx]);
+    var merged = Object.assign({}, current, patch, {
+      id: current.id,
+      origin: patch.origin || current.origin,
+      savedAt: current.savedAt,
+      updatedAt: formatNow()
+    });
+    var next = normalizeKnowledgeCard(merged);
+    state.knowledgeBase[idx] = next;
+    persistKnowledge();
+    emit("knowledge");
+    return { ok: true, card: clone(next) };
+  }
+
+  function toggleKnowledgePin(cardId) {
+    var idx = (state.knowledgeBase || []).findIndex(function (c) { return c.id === cardId; });
+    if (idx < 0) return { ok: false, pinned: false, card: null };
+    var nextPinned = !Boolean(state.knowledgeBase[idx].pinned);
+    return updateKnowledgeCard(cardId, { pinned: nextPinned });
+  }
+
+  function toggleKnowledgeActionItem(cardId, actionIndex) {
+    var idx = (state.knowledgeBase || []).findIndex(function (c) { return c.id === cardId; });
+    if (idx < 0) return { ok: false, done: false, card: null };
+    var card = normalizeKnowledgeCard(state.knowledgeBase[idx]);
+    var ai = Number(actionIndex);
+    if (!Array.isArray(card.actionItems) || ai < 0 || ai >= card.actionItems.length) {
+      return { ok: false, done: false, card: null };
+    }
+    card.actionItems[ai].done = !Boolean(card.actionItems[ai].done);
+    card.updatedAt = formatNow();
+    state.knowledgeBase[idx] = card;
+    persistKnowledge();
+    emit("knowledge");
+    return { ok: true, done: card.actionItems[ai].done, card: clone(card) };
   }
 
   function removeKnowledgeCard(cardId) {
@@ -523,27 +672,119 @@
     return true;
   }
 
+  function clearDemoKnowledgeCards() {
+    var prevLen = (state.knowledgeBase || []).length;
+    state.knowledgeBase = (state.knowledgeBase || []).filter(function (c) {
+      return normalizeKnowledgeCard(c).origin !== "demo";
+    });
+    var removed = prevLen - state.knowledgeBase.length;
+    persistKnowledge();
+    emit("knowledge");
+    return removed;
+  }
+
+  function restoreDemoKnowledgeCards() {
+    var added = 0;
+    var existingIds = {};
+    var existingKeys = {};
+    (state.knowledgeBase || []).forEach(function (c) {
+      existingIds[c.id] = true;
+      existingKeys[(String(c.title || "").trim() + "|" + String(c.sourceTitle || "").trim()).toLowerCase()] = true;
+    });
+    DEMO_KNOWLEDGE_CARDS.slice().reverse().forEach(function (demo) {
+      var k = (demo.title + "|" + demo.sourceTitle).toLowerCase();
+      if (!existingIds[demo.id] && !existingKeys[k]) {
+        state.knowledgeBase.push(clone(demo));
+        added++;
+      }
+    });
+    persistKnowledge();
+    emit("knowledge");
+    return added;
+  }
+
+  function exportKnowledgeJson() {
+    var cards = listKnowledgeCards();
+    return {
+      schemaVersion: "1.0",
+      exportedAt: formatNow(),
+      total: cards.length,
+      cards: cards
+    };
+  }
+
+  function importKnowledgeJson(rawTextOrObj) {
+    var parsed = null;
+    if (typeof rawTextOrObj === "string") {
+      var clean = rawTextOrObj.replace(/^\uFEFF/, "").trim();
+      if (!clean) return { added: 0, duplicated: 0, skipped: 0, error: "文件内容为空" };
+      try {
+        parsed = JSON.parse(clean);
+      } catch (e) {
+        return { added: 0, duplicated: 0, skipped: 0, error: "JSON 格式无效，请确认文件为知识库备份 JSON" };
+      }
+    } else {
+      parsed = rawTextOrObj;
+    }
+    var list = Array.isArray(parsed)
+      ? parsed
+      : (parsed && Array.isArray(parsed.cards) ? parsed.cards : null);
+    if (!list) {
+      return { added: 0, duplicated: 0, skipped: 0, error: "未找到有效的 cards 数组字段" };
+    }
+    var added = 0;
+    var duplicated = 0;
+    var skipped = 0;
+    var existingKeys = {};
+    (state.knowledgeBase || []).forEach(function (it) {
+      existingKeys[(String(it.title || "").trim() + "|" + String(it.sourceTitle || "").trim()).toLowerCase()] = true;
+    });
+    list.forEach(function (raw) {
+      if (!raw || !String(raw.title || "").trim()) {
+        skipped++;
+        return;
+      }
+      var norm = normalizeKnowledgeCard(Object.assign({}, raw, {
+        id: "KB-IMP-" + (Date.now() + added).toString(36).toUpperCase() + "-" + added,
+        origin: "import"
+      }));
+      var key = (norm.title + "|" + norm.sourceTitle).toLowerCase();
+      if (existingKeys[key]) {
+        duplicated++;
+        return;
+      }
+      existingKeys[key] = true;
+      state.knowledgeBase.unshift(norm);
+      added++;
+    });
+    persistKnowledge();
+    emit("knowledge");
+    return { added: added, duplicated: duplicated, skipped: skipped };
+  }
+
   function exportKnowledgeMarkdown(cardsOrSingle) {
-    var list = [];
-    if (Array.isArray(cardsOrSingle)) list = cardsOrSingle;
-    else if (cardsOrSingle && typeof cardsOrSingle === "object") list = [cardsOrSingle];
-    else list = state.knowledgeBase || [];
+    var rawList = [];
+    if (Array.isArray(cardsOrSingle)) rawList = cardsOrSingle;
+    else if (cardsOrSingle && typeof cardsOrSingle === "object") rawList = [cardsOrSingle];
+    else rawList = listKnowledgeCards();
+    var list = rawList.map(normalizeKnowledgeCard);
 
     if (!list.length) {
       return "# 个人知识沉淀库\n\n> 当前暂无已保存的知识卡片。\n";
     }
+    var originMap = { user: "我的沉淀", demo: "脱敏示例", import: "备份导入" };
     var header = list.length === 1
       ? "# " + (list[0].title || "知识卡片")
       : "# 个人知识沉淀库（共 " + list.length + " 张卡片）";
     var blocks = list.map(function (c, idx) {
       var lines = [];
-      if (list.length > 1) lines.push("## " + (idx + 1) + ". " + (c.title || "未命名卡片"));
-      lines.push("- **分类**：" + (c.category || "通用方法论"));
+      if (list.length > 1) lines.push("## " + (idx + 1) + ". " + (c.pinned ? "[置顶] " : "") + (c.title || "未命名卡片"));
+      lines.push("- **分类**：" + (c.category || "通用方法论") + "｜**性质**：" + (originMap[c.origin] || "我的沉淀"));
       if (c.sourceTitle || c.sourceAuthor) {
         lines.push("- **来源**：" + (c.sourceTitle || "未注明") + (c.sourceAuthor ? "（" + c.sourceAuthor + "）" : ""));
       }
       if (c.sourceUrl) lines.push("- **原链接**：" + c.sourceUrl);
-      if (c.savedAt) lines.push("- **沉淀时间**：" + c.savedAt);
+      if (c.savedAt) lines.push("- **沉淀时间**：" + c.savedAt + (c.updatedAt && c.updatedAt !== c.savedAt ? "（更新于 " + c.updatedAt + "）" : ""));
       lines.push("");
       if (c.principle) {
         lines.push((list.length > 1 ? "### " : "## ") + "核心原理");
@@ -560,10 +801,15 @@
         lines.push(c.pitfall);
         lines.push("");
       }
+      if (c.personalNote) {
+        lines.push((list.length > 1 ? "### " : "## ") + "个人复盘笔记");
+        lines.push(c.personalNote);
+        lines.push("");
+      }
       if (Array.isArray(c.actionItems) && c.actionItems.length) {
         lines.push((list.length > 1 ? "### " : "## ") + "行动清单");
         c.actionItems.forEach(function (act) {
-          lines.push("- [ ] " + (typeof act === "string" ? act : (act.action || "")));
+          lines.push("- [" + (act.done ? "x" : " ") + "] " + act.text);
         });
         lines.push("");
       }
@@ -611,7 +857,15 @@
     normalizePlatformId: normalizePlatformId,
     listKnowledgeCards: listKnowledgeCards,
     saveKnowledgeCard: saveKnowledgeCard,
+    updateKnowledgeCard: updateKnowledgeCard,
+    toggleKnowledgePin: toggleKnowledgePin,
+    toggleKnowledgeActionItem: toggleKnowledgeActionItem,
     removeKnowledgeCard: removeKnowledgeCard,
-    exportKnowledgeMarkdown: exportKnowledgeMarkdown
+    clearDemoKnowledgeCards: clearDemoKnowledgeCards,
+    restoreDemoKnowledgeCards: restoreDemoKnowledgeCards,
+    exportKnowledgeJson: exportKnowledgeJson,
+    importKnowledgeJson: importKnowledgeJson,
+    exportKnowledgeMarkdown: exportKnowledgeMarkdown,
+    DEMO_KNOWLEDGE_CARDS: DEMO_KNOWLEDGE_CARDS
   };
 })(window);
