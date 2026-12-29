@@ -1856,6 +1856,90 @@
   line-height: 1.5;
 }
 
+.m3-script-row {
+  display: flex;
+}
+
+.m3-script-input {
+  width: 100%;
+  min-height: 52px;
+  max-height: 140px;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 8px 11px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.m3-dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.m3-view-box {
+  border-radius: 12px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.m3-view-box.is-craft {
+  background: #F4F9FF;
+  border: 1.3px solid #BDD7F0;
+}
+
+.m3-view-box.is-essence {
+  background: #FFFDF2;
+  border: 1.3px solid #ECD89A;
+}
+
+.m3-view-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  padding-bottom: 5px;
+  border-bottom: 1px dashed rgba(99, 121, 148, 0.25);
+}
+
+.m3-kv-line strong {
+  color: var(--ink);
+}
+
+.m3-point-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.m3-quote-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.m3-quote-pill {
+  background: rgba(255, 255, 255, 0.85);
+  border-left: 3px solid #E5B13A;
+  border-radius: 0 8px 8px 0;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* -------------------- M2 四次元口袋上传与体检 -------------------- */
 .dropzone {
   border: 2px dashed var(--blue-border);
@@ -2499,6 +2583,7 @@
   .m0-hero-art { display: none; }
   .m0-hero-bg { background: linear-gradient(120deg, #FFFFFF 0%, #F4FAFF 58%, #DFF0FF 100%); }
   .m1-hero-mascot { display: none; }
+  .m3-dual-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {

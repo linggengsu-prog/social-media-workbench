@@ -39,11 +39,12 @@
       return '<div class="notice-banner" style="margin-top:12px;margin-bottom:0;"><strong>提示：</strong>' + esc(res.error || "请输入有效链接") + '</div>';
     }
     var pfTag = '<span class="tag tag-blue">' + esc(res.platformLabel) + (res.parsed && res.parsed.workId ? " · " + esc(res.parsed.workId) : "") + '</span>';
+    var mediaTag = '<span class="tag ' + (res.mediaType === "image_text" ? "tag-steady" : "tag-cream") + '">' + esc(res.mediaTypeLabel) + '</span>';
+    var genreTag = res.genre ? '<span class="tag tag-cream">' + esc(res.genre.label) + '</span>' : '';
     var modeTag = res.mode === "demo_matched"
       ? '<span class="tag tag-mint">' + esc(res.modeBadge) + '</span>'
       : '<span class="tag tag-cream">' + esc(res.modeBadge) + '</span>';
     var hookTag = '<span class="tag tag-pink">' + esc(res.hookInfo.type) + '</span>';
-    var durTag = '<span class="tag">' + esc(res.goldenDuration) + '</span>';
     var tagsHtml = (res.tags || []).slice(0, 4).map(function (t) { return '<span class="tag">#' + esc(t) + '</span>'; }).join("");
 
     var metricsHtml = "";
@@ -58,7 +59,7 @@
     }
 
     var ibHtml = res.interactionBreakdown ? (
-      '<div style="margin-top:8px;">' +
+      '<div style="margin-top:4px;">' +
       '  <div style="font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:4px;">互动触发占比（点赞 / 评论 / 收藏 / 转发）</div>' +
       '  <div class="stacked-bar">' +
       '    <div class="stacked-seg" style="width:' + res.interactionBreakdown.likePct + '%;background:#0095E8;"></div>' +
@@ -70,21 +71,69 @@
       '</div>'
     ) : "";
 
+    var prod = res.productionAnalysis || {};
+    var craftListHtml = (prod.craftTakeaways || []).map(function (c) {
+      return '<li>' + esc(c) + '</li>';
+    }).join("");
+
+    var ca = res.contentAnalysis || {};
+    var pointsListHtml = (ca.keyPoints || []).map(function (p) {
+      return '<li>' + esc(p) + '</li>';
+    }).join("");
+    var quotesHtml = (ca.goldenQuotes && ca.goldenQuotes.length)
+      ? '<div class="m3-quote-wrap">' + ca.goldenQuotes.map(function (q) {
+          return '<div class="m3-quote-pill">“' + esc(q) + '”</div>';
+        }).join("") + '</div>'
+      : '';
+    var kwHtml = (ca.contentKeywords && ca.contentKeywords.length)
+      ? '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">' + ca.contentKeywords.map(function (k) {
+          return '<span class="tag">' + esc(k) + '</span>';
+        }).join("") + '</div>'
+      : '';
+    var fillBodyBtn = !ca.hasSourceText
+      ? '<button type="button" id="btnFocusScriptInput" class="text-link-btn" style="margin-top:2px;">补充作品正文以提炼完整精华 →</button>'
+      : '';
+
     var beatsHtml = (res.beatOutline || []).map(function (b, idx) {
       return '<div class="m3-beat-card"><span class="m3-beat-num">STEP ' + (idx + 1) + '</span><div>' + esc(b) + '</div></div>';
     }).join("");
 
+    var dualGridHtml =
+      '<div class="m3-dual-grid">' +
+      '  <div class="m3-view-box is-craft">' +
+      '    <div class="m3-view-title"><span>视角一 · 制作与呈现拆解</span><span class="tag tag-blue">' + esc(prod.reusabilityBadge || "结构参考") + '</span></div>' +
+      '    <div class="m3-kv-line"><strong>载体与定位：</strong>' + esc(prod.mediaTypeLabel || res.mediaTypeLabel) + ' · ' + esc(prod.reusabilityNote || "") + '</div>' +
+      '    <div class="m3-kv-line"><strong>风格特征：</strong>' + esc(prod.visualStyle || "") + '</div>' +
+      '    <div class="m3-kv-line"><strong>整体节奏：</strong>' + esc(prod.pacingStructure || "") + '</div>' +
+      '    <div class="m3-kv-line"><strong>可借鉴制作要点：</strong></div>' +
+      '    <ul class="m3-point-list">' + craftListHtml + '</ul>' +
+      '  </div>' +
+      '  <div class="m3-view-box is-essence">' +
+      '    <div class="m3-view-title"><span>视角二 · 内容主旨与精华提炼</span><span class="tag ' + (ca.hasSourceText ? "tag-mint" : "tag-steady") + '">' + (ca.hasSourceText ? "基于正文提炼" : "待补正文全文") + '</span></div>' +
+      '    <div class="m3-kv-line"><strong>想表达什么：</strong>' + esc(ca.coreMessage || "") + '</div>' +
+      '    <div class="m3-kv-line"><strong>' + (ca.hasSourceText ? "精华观点 / 考点提炼：" : "建议重点梳理的维度：") + '</strong></div>' +
+      '    <ul class="m3-point-list">' + pointsListHtml + '</ul>' +
+      quotesHtml +
+      kwHtml +
+      fillBodyBtn +
+      '  </div>' +
+      '</div>';
+
     return (
       '<div class="m3-analyze-result">' +
       '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
-      '    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' + pfTag + modeTag + hookTag + durTag + '</div>' +
+      '    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' + pfTag + mediaTag + genreTag + modeTag + hookTag + '</div>' +
       '    <button type="button" id="btnM3AnalyzerSendM5" class="btn btn-door btn-sm">' + Chars.renderIcon("send", { size: 13 }) + '<span>转入 M5 仿写发散</span></button>' +
       '  </div>' +
-      '  <h4 style="font-size:15px;font-weight:800;color:var(--ink);line-height:1.4;">' + esc(res.title) + '</h4>' +
+      '  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+      '    <h4 style="font-size:15.5px;font-weight:800;color:var(--ink);line-height:1.4;">' + esc(res.title) + '</h4>' +
+      (res.authorName ? '<span style="font-size:12px;color:var(--ink-3);font-weight:600;">作者：' + esc(res.authorName) + '</span>' : '') +
+      '  </div>' +
       (tagsHtml ? '<div style="display:flex;gap:5px;flex-wrap:wrap;">' + tagsHtml + '</div>' : '') +
       metricsHtml +
       ibHtml +
-      '  <div class="m3-formula-box"><strong>可复用爆款结构公式：</strong>' + esc(res.formula) + '</div>' +
+      dualGridHtml +
+      '  <div class="m3-formula-box"><strong>可复用结构公式：</strong>' + esc(res.formula) + '</div>' +
       '  <div class="m3-beat-grid">' + beatsHtml + '</div>' +
       '  <div class="m3-boundary-note">' + Chars.renderIcon("info", { size: 14 }) + '<span><strong>数据边界说明：</strong>' + esc(res.boundaryNote) + '</span></div>' +
       '</div>'
@@ -287,27 +336,29 @@
       '<section class="m3-analyzer-card">' +
       '  <div class="m3-analyzer-head">' +
       '    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
-      Chars.renderAvatar("doraemon-bell", { size: 28, alt: "视频解析" }) +
-      '      <h3 style="font-size:15.5px;font-weight:800;color:var(--ink);">视频链接即时分析台（现场演示）</h3>' +
-      '      <span class="tag tag-blue">支持链接 / App 分享口令</span>' +
+      Chars.renderAvatar("doraemon-bell", { size: 28, alt: "作品拆解" }) +
+      '      <h3 style="font-size:15.5px;font-weight:800;color:var(--ink);">作品链接 & 内容双视角拆解台（现场演示）</h3>' +
+      '      <span class="tag tag-blue">制作视角 + 内容精华</span>' +
       '    </div>' +
-      '    <button type="button" id="btnToggleM3Extra" class="text-link-btn">' + (localState.showExtraInputs ? "收起补填项 ▲" : "+ 补填公开互动 / 口播字幕（可选）") + '</button>' +
+      '    <button type="button" id="btnToggleM3Extra" class="text-link-btn">' + (localState.showExtraInputs ? "收起互动数据 ▲" : "+ 补填赞/评/藏/转互动数（可选）") + '</button>' +
       '  </div>' +
       '  <div class="m3-analyzer-row">' +
-      '    <input type="text" id="m3VideoUrlInput" class="input" value="' + esc(localState.urlInput) + '" placeholder="粘贴抖音 / 小红书 / B站 / 微博视频链接或分享口令（例如：复制打开抖音【...】 https://v.douyin.com/...）" aria-label="视频链接或分享口令" />' +
-      '    <button type="button" id="btnM3AnalyzeVideo" class="btn btn-primary btn-sm">' + Chars.renderIcon("spark", { size: 14 }) + '<span>立即分析</span></button>' +
+      '    <input type="text" id="m3VideoUrlInput" class="input" value="' + esc(localState.urlInput) + '" placeholder="粘贴抖音 / 小红书 / B站 / 微博图文或视频链接、App 分享口令..." aria-label="作品链接或分享口令" />' +
+      '    <button type="button" id="btnM3AnalyzeVideo" class="btn btn-primary btn-sm">' + Chars.renderIcon("spark", { size: 14 }) + '<span>双视角分析</span></button>' +
+      '  </div>' +
+      '  <div class="m3-script-row">' +
+      '    <textarea id="m3ExtraScript" class="textarea m3-script-input" placeholder="可选：直接粘贴图文正文 / 面经文字 / 视频口播字幕，系统将同步提炼「核心主旨 + 精华观点/考点 + 金句」（纯本地处理，不编造文中没有的内容）...">' + esc(localState.scriptText) + '</textarea>' +
       '  </div>' +
       '  <div class="m3-demo-chips">' +
       '    <span style="font-size:11.5px;color:var(--ink-3);font-weight:600;">现场一键试测：</span>' + demoChipsHtml +
       '  </div>' +
       '  <div id="m3ExtraInputsWrap" class="m3-extra-grid"' + (localState.showExtraInputs ? "" : " hidden") + '>' +
       '    <input type="text" id="m3ExtraTitle" class="input" value="' + esc(localState.customTitle) + '" placeholder="自定义标题（可选，覆盖自动提取）" />' +
-      '    <input type="number" id="m3ExtraDur" class="input tabular-nums" value="' + esc(localState.durationSec) + '" placeholder="时长秒数" min="1" />' +
+      '    <input type="number" id="m3ExtraDur" class="input tabular-nums" value="' + esc(localState.durationSec) + '" placeholder="视频时长秒数（图文留空）" min="1" />' +
       '    <input type="number" id="m3ExtraLikes" class="input tabular-nums" value="' + esc(localState.likes) + '" placeholder="点赞数" min="0" />' +
       '    <input type="number" id="m3ExtraComments" class="input tabular-nums" value="' + esc(localState.comments) + '" placeholder="评论数" min="0" />' +
       '    <input type="number" id="m3ExtraCollects" class="input tabular-nums" value="' + esc(localState.collects) + '" placeholder="收藏数" min="0" />' +
       '    <input type="number" id="m3ExtraShares" class="input tabular-nums" value="' + esc(localState.shares) + '" placeholder="转发数" min="0" />' +
-      '    <textarea id="m3ExtraScript" class="textarea" style="grid-column:1/-1;min-height:60px;" placeholder="可选粘贴视频口播文案或字幕，将自动拆解首句钩子、中段论据与结尾引导...">' + esc(localState.scriptText) + '</textarea>' +
       '  </div>' +
       '  <div id="m3AnalyzeResultSlot">' + buildAnalyzeResultHtml(localState.urlResult) + '</div>' +
       '</section>';
@@ -393,6 +444,16 @@
 
     // -------------------- 视频链接即时分析台事件 --------------------
     function bindResultSendBtn() {
+      var focusBtn = container.querySelector("#btnFocusScriptInput");
+      if (focusBtn) {
+        focusBtn.addEventListener("click", function () {
+          var sEl = container.querySelector("#m3ExtraScript");
+          if (sEl) {
+            sEl.focus();
+            sEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+        });
+      }
       var resSendBtn = container.querySelector("#btnM3AnalyzerSendM5");
       if (!resSendBtn || !localState.urlResult || !localState.urlResult.ok) return;
       resSendBtn.addEventListener("click", function () {
@@ -405,8 +466,9 @@
             title: r.title,
             heatScore: 84,
             level: "新晋",
-            niche: "综合",
+            niche: (r.genre && r.genre.id === "interview_exp") ? "职场效率" : "综合",
             angleHint: r.formula,
+            summary: r.contentAnalysis ? r.contentAnalysis.coreMessage : "",
             tags: r.tags && r.tags.length ? r.tags : ["链接解析"],
             hookScript: r.scriptBeats ? r.scriptBeats.opening : "",
             beatOutline: r.beatOutline,
@@ -415,7 +477,7 @@
           if (created) Store.sendHotspotToM5(created.id);
         }
         Modules.switchTo("m5");
-        global.SMW_APP.toast("已将该视频拆解结果送入 M5 仿写发散", "ok");
+        global.SMW_APP.toast("已将该作品双视角拆解结果送入 M5 仿写发散", "ok");
       });
     }
 
@@ -477,7 +539,7 @@
         localState.showExtraInputs = !localState.showExtraInputs;
         var extraWrap = container.querySelector("#m3ExtraInputsWrap");
         if (extraWrap) extraWrap.hidden = !localState.showExtraInputs;
-        extraBtn.textContent = localState.showExtraInputs ? "收起补填项 ▲" : "+ 补填公开互动 / 口播字幕（可选）";
+        extraBtn.textContent = localState.showExtraInputs ? "收起互动数据 ▲" : "+ 补填赞/评/藏/转互动数（可选）";
       });
     }
 

@@ -15,7 +15,7 @@
   var Adapter = global.SMW_ModelAdapter;
   var SelfTest = global.SMW_SelfTest;
 
-  var lastSelfTestSummary = "26/26 通过";
+  var lastSelfTestSummary = "28/28 通过";
 
   function esc(s) {
     return String(s === undefined || s === null ? "" : s)

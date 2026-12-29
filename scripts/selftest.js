@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-26（26 项确定性断言）。
+   当前基线：T-01 ~ T-28（28 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -539,6 +539,62 @@
             Boolean(inp && btn && demoChips === 3 && hasFormula && hasBeats === 3 && hookConsistent),
             "M3 分析台含 3 枚示例胶囊，点击立即分析后渲染出一致的钩子标签、爆款结构公式与 3 步复刻分镜。",
             "分析台异常：demoChips=" + demoChips + ", hasFormula=" + hasFormula + ", beats=" + hasBeats + ", hookConsistent=" + hookConsistent
+          );
+        }
+      },
+      {
+        id: "T-27",
+        name: "回归锁：抖音图文面经口令精准解析（防误判为口播视频）",
+        run: function () {
+          var VA = global.SMW_VideoAnalyzer;
+          var raw = "3.82 复制打开抖音，看看【26秋招战魂的图文作品】携程agent一面挂。抄袭必究 https://v.douyin.com/EM7H7pwUmjg/ 05/31 gbN:/ T@l.pq :1pm";
+          var res = VA.analyzeVideo({ urlOrText: raw });
+          var ok = res.ok &&
+            res.parsed.authorName === "26秋招战魂" &&
+            res.mediaType === "image_text" &&
+            res.mediaTypeLabel === "图文作品" &&
+            res.title.indexOf("携程agent一面挂") >= 0 &&
+            res.title.indexOf("gbN:/") < 0 &&
+            res.title.indexOf("抄袭必究") < 0 &&
+            res.genre.id === "interview_exp" &&
+            res.productionAnalysis.pacingStructure.indexOf("口播") < 0 &&
+            res.productionAnalysis.pacingStructure.indexOf("18–45") < 0 &&
+            res.contentAnalysis.hasSourceText === false;
+          return assert(
+            ok,
+            "图文面经口令精准识别作者（26秋招战魂）、真标题（携程agent一面挂）、载体（图文作品）、体裁（求职/面试经验复盘），绝不误判为口播。",
+            "解析异常：author=" + res.parsed.authorName + ", media=" + res.mediaType + ", title=" + res.title + ", genre=" + (res.genre && res.genre.id)
+          );
+        }
+      },
+      {
+        id: "T-28",
+        name: "回归锁：M3 双视角拆解卡片渲染与正文精华提炼",
+        run: function () {
+          var VA = global.SMW_VideoAnalyzer;
+          var res = VA.analyzeVideo({
+            urlOrText: "https://v.douyin.com/EM7H7pwUmjg/ 看看【26秋招战魂的图文作品】携程agent一面挂",
+            scriptText: "先问了自我介绍和实习里做的 Agent 工作流。重点追问了 RAG 召回率低怎么排查！最后提醒大家不要只会背八股，一定要把项目指标说清楚。"
+          });
+          var prevId = global.SMW_Modules.getActiveId();
+          var m3El = document.getElementById("view-m3");
+          var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
+          if (m3Def && m3El) m3Def.onEnter(m3El);
+          var inp = m3El ? m3El.querySelector("#m3VideoUrlInput") : null;
+          var sEl = m3El ? m3El.querySelector("#m3ExtraScript") : null;
+          var btn = m3El ? m3El.querySelector("#btnM3AnalyzeVideo") : null;
+          if (inp && sEl && btn) {
+            inp.value = "3.82 复制打开抖音，看看【26秋招战魂的图文作品】携程agent一面挂。抄袭必究 https://v.douyin.com/EM7H7pwUmjg/ 05/31 gbN:/ T@l.pq :1pm";
+            sEl.value = "先问了自我介绍和实习里的 Agent 工作流。重点追问 RAG 召回率低怎么排查！最后提醒项目指标一定要量化。";
+            btn.click();
+          }
+          var viewBoxes = m3El ? m3El.querySelectorAll(".m3-dual-grid .m3-view-box").length : 0;
+          var ok = res.contentAnalysis.hasSourceText === true && res.contentAnalysis.keyPoints.length >= 2 && viewBoxes === 2;
+          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
+          return assert(
+            ok,
+            "带正文拆解可提炼 " + res.contentAnalysis.keyPoints.length + " 条精华要点，M3 页面双视角卡片（2/2）正常渲染。",
+            "双视角异常：hasText=" + res.contentAnalysis.hasSourceText + ", points=" + res.contentAnalysis.keyPoints.length + ", viewBoxes=" + viewBoxes
           );
         }
       }
