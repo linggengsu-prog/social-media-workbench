@@ -64,16 +64,51 @@
   /* -------------------- 手账灵魂装饰原语 -------------------- */
   function renderCrown() {
     return (
-      '<svg class="crown-topper" viewBox="0 0 76 42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-      '<path d="M38 2V9M18 10L23 15M58 10L53 15" stroke="#F5B82E" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<path d="M12 35L7 17L24 25L38 11L52 25L69 17L64 35H12Z" fill="#FFD966" stroke="#B67E1E" stroke-width="2.4" stroke-linejoin="round"/>' +
-      '<path d="M14 31H62" stroke="#F0A526" stroke-width="2.5" stroke-linecap="round"/>' +
-      '<circle cx="7" cy="16" r="3" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.8"/>' +
-      '<circle cx="38" cy="10" r="3.4" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.8"/>' +
-      '<circle cx="69" cy="16" r="3" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.8"/>' +
-      '<circle cx="27" cy="27" r="2.2" fill="#FF7B9C"/>' +
-      '<circle cx="38" cy="24" r="2.4" fill="#5DB2FF"/>' +
-      '<circle cx="49" cy="27" r="2.2" fill="#FF7B9C"/>' +
+      '<svg class="crown-topper" viewBox="0 0 116 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<path d="M18 22L22 28L12 37L38 35L35 23L18 22Z" fill="#F69BB5" stroke="#B65B76" stroke-width="1.8" stroke-linejoin="round"/>' +
+      '<path d="M98 22L94 28L104 37L78 35L81 23L98 22Z" fill="#F69BB5" stroke="#B65B76" stroke-width="1.8" stroke-linejoin="round"/>' +
+      '<path d="M58 2V9M36 9L41 14M80 9L75 14" stroke="#F5B82E" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<path d="M32 36L27 18L44 26L58 11L72 26L89 18L84 36H32Z" fill="#FFD966" stroke="#B67E1E" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M34 32H82" stroke="#F0A526" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<circle cx="27" cy="17" r="2.8" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.6"/>' +
+      '<circle cx="58" cy="10" r="3.2" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.6"/>' +
+      '<circle cx="89" cy="17" r="2.8" fill="#FFF3B0" stroke="#B67E1E" stroke-width="1.6"/>' +
+      '<path d="M58 21L60 25L64 25.5L61 28L62 32L58 30L54 32L55 28L52 25.5L56 25L58 21Z" fill="#FF7B9C"/>' +
+      '<path d="M12 12L13.5 16L17.5 17.5L13.5 19L12 23L10.5 19L6.5 17.5L10.5 16L12 12Z" fill="#FFE066" stroke="#C7962B" stroke-width="1"/>' +
+      '<path d="M104 11L105.5 14.5L109 16L105.5 17.5L104 21L102.5 17.5L99 16L102.5 14.5L104 11Z" fill="#FFE066" stroke="#C7962B" stroke-width="1"/>' +
+      '</svg>'
+    );
+  }
+
+  function renderSakuraDecor(size) {
+    size = size || 22;
+    return (
+      '<svg class="sakura-deco" width="' + size + '" height="' + size + '" viewBox="0 0 32 32" fill="none" aria-hidden="true">' +
+      '<path d="M16 4C18.5 4 20 8.5 18 13C22.5 11.5 26.5 13 26.5 16C26.5 19 22 20.5 18 18.5C20 23 18.5 27.5 16 27.5C13.5 27.5 12 23 14 18.5C10 20.5 5.5 19 5.5 16C5.5 13 9.5 11.5 14 13C12 8.5 13.5 4 16 4Z" fill="#FFD1DE" stroke="#DE8EA6" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<circle cx="16" cy="16" r="2.6" fill="#FFE38A" stroke="#D1A13D" stroke-width="1.1"/>' +
+      '</svg>'
+    );
+  }
+
+  /* 手账线圈笔记本 + 斜放红笔高清矢量图标 */
+  function renderNotebookIcon(size) {
+    size = size || 34;
+    return (
+      '<svg class="notebook-deco" width="' + size + '" height="' + size + '" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<g transform="rotate(-10 22 24)">' +
+      '<rect x="13" y="8" width="24" height="31" rx="2.5" fill="#E8CD96" stroke="#6E4E38" stroke-width="2"/>' +
+      '<rect x="10" y="6" width="24" height="31" rx="2.5" fill="#FFF6D6" stroke="#6E4E38" stroke-width="2"/>' +
+      '<line x1="16" y1="15" x2="29" y2="15" stroke="#B68B64" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<line x1="16" y1="21" x2="29" y2="21" stroke="#B68B64" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<line x1="16" y1="27" x2="26" y2="27" stroke="#B68B64" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M7.5 12h4.5M7.5 18h4.5M7.5 24h4.5M7.5 30h4.5" stroke="#6E4E38" stroke-width="2.1" stroke-linecap="round"/>' +
+      '</g>' +
+      '<g transform="rotate(36 33 27)">' +
+      '<rect x="30" y="12" width="6.2" height="22" rx="1.6" fill="#E86A78" stroke="#6E4E38" stroke-width="1.8"/>' +
+      '<rect x="30" y="11" width="6.2" height="4.2" rx="1" fill="#F9B8C2" stroke="#6E4E38" stroke-width="1.4"/>' +
+      '<path d="M30 34L33.1 40L36.2 34H30Z" fill="#FFE7C4" stroke="#6E4E38" stroke-width="1.6" stroke-linejoin="round"/>' +
+      '<path d="M32 38L33.1 40L34.2 38H32Z" fill="#6E4E38"/>' +
+      '</g>' +
       '</svg>'
     );
   }
@@ -213,6 +248,8 @@
     renderAvatar: renderAvatar,
     renderIcon: renderIcon,
     renderCrown: renderCrown,
+    renderSakuraDecor: renderSakuraDecor,
+    renderNotebookIcon: renderNotebookIcon,
     renderSparkle: renderSparkle,
     renderRibbonMedal: renderRibbonMedal,
     enablePngStickers: function (flag) { preferPng = Boolean(flag); },

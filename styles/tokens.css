@@ -95,6 +95,22 @@
   --nav-active-bg: linear-gradient(180deg, #FFFFFF 0%, #EFF7FF 100%);
   --nav-active-border: #6DA8E2;
   --nav-active-text: #1B6EC2;
+
+  /* 组件级皮肤变量默认值 */
+  --btn-primary-bg: linear-gradient(180deg, #52A8F8 0%, #2F86DF 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #60B2FF 0%, #378EE6 100%);
+  --btn-primary-border: #246DB8;
+  --btn-primary-shadow: 0 3px 10px rgba(47, 134, 223, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --hero-border: #637994;
+  --hero-bg: linear-gradient(96deg, #FFFFFF 0%, #FFFFFF 28%, #F3F9FF 45%, #CFE9FC 64%, #A2D7FA 84%, #95D1FA 100%);
+  --panel-border: #6F88A6;
+  --progress-border: #8DA8C5;
+  --progress-bar-bg: linear-gradient(90deg, #5BA8F7 0%, #7CC4FA 68%, #F8D460 100%);
+  --brand-frame-border: #96B5D5;
+  --sub-hero-bg: linear-gradient(118deg, #FFFFFF 0%, #F2F9FF 56%, #E2F2FF 100%);
+  --m2-hero-bg: linear-gradient(122deg, #FFFFFF 0%, #F1F8FF 56%, #FFF8E6 100%);
+  --m3-analyzer-bg: linear-gradient(125deg, #FFFFFF 0%, #F4FAFF 62%, #E8F4FF 100%);
+  --m6-hero-bg: linear-gradient(125deg, #FFFFFF 0%, #F4FBF7 56%, #FFF8E6 100%);
 }
 
 /* 皮肤 2：晴空哆啦（蓝白清透） */
@@ -109,32 +125,70 @@
   --nav-active-bg: #FFFFFF;
   --nav-active-border: #5BA1E5;
   --nav-active-text: #1565C0;
+  --hero-border: #5BA1E5;
+  --panel-border: #6DA8E2;
+  --progress-border: #76AEE6;
+  --brand-frame-border: #6DA8E2;
 }
 
-/* 皮肤 3：活力珊瑚（暖橙粉） */
+/* 皮肤 3：蜡笔小新 · 春日部（1:1 对齐上传参考图：奶鹅黄手账 + 晴空蓝按钮 + 巧克比绿） */
 [data-skin="shinchan"] {
-  --bg: #FFFCF6;
-  --sidebar-bg: linear-gradient(180deg, #FFF1DC 0%, #FFF9EE 100%);
-  --topbar-bg: rgba(255, 252, 246, 0.92);
-  --sidebar-line: #D49A6A;
-  --accent: #E86658;
+  --ink: #383329;
+  --ink-2: #625B4B;
+  --ink-3: #8F8775;
+  --bg: #FFFBE6;
+  --sidebar-bg: linear-gradient(180deg, #FFF9D8 0%, #FFFDF2 100%);
+  --topbar-bg: rgba(255, 251, 230, 0.94);
+  --sidebar-line: #DCBA65;
+  --accent: #2F8EE5;
   --accent-2: #F5C451;
-  --accent-soft: #FFEFEA;
-  --nav-active-bg: #FFFFFF;
-  --nav-active-border: #E8927E;
-  --nav-active-text: #B83D32;
+  --accent-soft: #E8F4FF;
+  --nav-active-bg: linear-gradient(180deg, #EFF7FF 0%, #E3F2FF 100%);
+  --nav-active-border: #6DA8E2;
+  --nav-active-text: #1B6EC2;
+  --btn-primary-bg: linear-gradient(180deg, #52A8F8 0%, #2F86DF 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #60B2FF 0%, #378EE6 100%);
+  --btn-primary-border: #246DB8;
+  --btn-primary-shadow: 0 3px 10px rgba(47, 134, 223, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --hero-border: #DCBA65;
+  --hero-bg: linear-gradient(96deg, #FFFDF5 0%, #FFFCEF 44%, #FFF9DF 75%, #FEFAEE 100%);
+  --panel-border: #DCBA65;
+  --progress-border: #DCBA65;
+  --progress-bar-bg: linear-gradient(90deg, #52A8F8 0%, #F7CA54 70%, #F07B68 100%);
+  --brand-frame-border: #E0B962;
+  --sub-hero-bg: linear-gradient(120deg, #FFFFFF 0%, #FFFDF2 58%, #FFF5D1 100%);
+  --m2-hero-bg: linear-gradient(122deg, #FFFFFF 0%, #FFFDF2 55%, #EAF4FF 100%);
+  --m3-analyzer-bg: linear-gradient(125deg, #FFFFFF 0%, #FFFDF2 58%, #FFF6D6 100%);
+  --m6-hero-bg: linear-gradient(125deg, #FFFFFF 0%, #FFFDF2 56%, #EEFCF5 100%);
 }
 
-/* 皮肤 4：昭和樱粉（柔和手账） */
+/* 皮肤 4：樱桃小丸子 · 手账（1:1 对齐上传参考图：樱花粉手账 + 梅粉按钮 + 暖甜樱白） */
 [data-skin="maruko"] {
-  --bg: #FFF9FB;
-  --sidebar-bg: linear-gradient(180deg, #FFE8EF 0%, #FFF4F7 100%);
-  --topbar-bg: rgba(255, 249, 251, 0.92);
-  --sidebar-line: #D28CA0;
-  --accent: #DF5E80;
+  --ink: #473038;
+  --ink-2: #6D525B;
+  --ink-3: #997B85;
+  --bg: #FFF5F7;
+  --sidebar-bg: linear-gradient(180deg, #FFE8EE 0%, #FFF6F8 100%);
+  --topbar-bg: rgba(255, 245, 247, 0.94);
+  --sidebar-line: #E0A2B4;
+  --accent: #E2698B;
   --accent-2: #F7D469;
-  --accent-soft: #FFECF2;
-  --nav-active-bg: #FFFFFF;
-  --nav-active-border: #E58FA6;
-  --nav-active-text: #A83254;
+  --accent-soft: #FFEBF0;
+  --nav-active-bg: linear-gradient(180deg, #FFFFFF 0%, #FFF0F4 100%);
+  --nav-active-border: #E598AE;
+  --nav-active-text: #A63356;
+  --btn-primary-bg: linear-gradient(180deg, #F38AA8 0%, #DF6487 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #F798B4 0%, #E67192 100%);
+  --btn-primary-border: #C44C6F;
+  --btn-primary-shadow: 0 3px 10px rgba(223, 100, 135, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --hero-border: #DF9BB0;
+  --hero-bg: linear-gradient(96deg, #FFFDFD 0%, #FFF9FB 38%, #FFF5F3 68%, #FFF2F5 100%);
+  --panel-border: #E0A2B4;
+  --progress-border: #E0A2B4;
+  --progress-bar-bg: linear-gradient(90deg, #F49BB5 0%, #F7B4C7 68%, #F8D460 100%);
+  --brand-frame-border: #E4A2B5;
+  --sub-hero-bg: linear-gradient(120deg, #FFFFFF 0%, #FFF5F8 58%, #FFE8F0 100%);
+  --m2-hero-bg: linear-gradient(122deg, #FFFFFF 0%, #FFF5F8 56%, #FFF8E6 100%);
+  --m3-analyzer-bg: linear-gradient(125deg, #FFFFFF 0%, #FFF5F8 60%, #FFEBF0 100%);
+  --m6-hero-bg: linear-gradient(125deg, #FFFFFF 0%, #FFF5F8 56%, #F4FBF7 100%);
 }

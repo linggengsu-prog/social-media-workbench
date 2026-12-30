@@ -20,33 +20,53 @@
         id: "allstar",
         name: "童年全明星",
         shortName: "全明星",
+        verLabel: "v3.0 卡通动漫版",
         desc: "哆啦A梦 × 蜡笔小新 × 樱桃小丸子",
         character: "doraemon",
-        swatches: ["#0095E8", "#FF4D4F", "#FFD43B"]
+        brandChar: "doraemon",
+        progressChar: "maruko",
+        heroBanner: "assets/characters/hero-banner.png",
+        heroAlt: "哆啦A梦、大雄与伙伴欢呼插画",
+        swatches: ["#2F8EE5", "#F7CA54", "#EC8BA6"]
       },
       {
         id: "doraemon",
         name: "哆啦A梦 · 四次元",
         shortName: "哆啦蓝",
+        verLabel: "v3.0 哆啦A梦版",
         desc: "晴空蓝 + 百宝袋白 + 铃铛金",
         character: "doraemon",
-        swatches: ["#0095E8", "#FFD43B", "#FF6B8B"]
+        brandChar: "doraemon",
+        progressChar: "doraemon",
+        heroBanner: "assets/characters/hero-banner.png",
+        heroAlt: "哆啦A梦与伙伴晴空横幅",
+        swatches: ["#2F8EE5", "#FFD43B", "#FF6B8B"]
       },
       {
         id: "shinchan",
         name: "蜡笔小新 · 春日部",
-        shortName: "小新波普",
-        desc: "番茄红 + 短裤黄 + 巧克比绿",
+        shortName: "小新黄",
+        verLabel: "v3.0 蜡笔小新版",
+        desc: "奶鹅黄手账 + 晴空蓝按钮 + 巧克比绿",
         character: "shinchan",
-        swatches: ["#FF4D4F", "#FFD600", "#20C997"]
+        brandChar: "shinchan",
+        progressChar: "shinchan",
+        heroBanner: "assets/characters/hero-banner-shinchan.png",
+        heroAlt: "蜡笔小新、小白与春日部伙伴插画",
+        swatches: ["#FFE27A", "#4FA3F7", "#5BC496"]
       },
       {
         id: "maruko",
         name: "樱桃小丸子 · 手账",
         shortName: "小丸子",
-        desc: "百褶裙红 + 校帽黄 + 樱花粉",
+        verLabel: "v3.0 樱桃小丸子版",
+        desc: "樱花粉手账 + 梅粉按钮 + 暖甜樱白",
         character: "maruko",
-        swatches: ["#E63946", "#FFE066", "#FF8FA3"]
+        brandChar: "maruko",
+        progressChar: "maruko",
+        heroBanner: "assets/characters/hero-banner-maruko.png",
+        heroAlt: "樱桃小丸子与伙伴欢呼插画",
+        swatches: ["#F28AA8", "#FFE0E9", "#F7CA54"]
       }
     ],
 

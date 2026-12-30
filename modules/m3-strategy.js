@@ -19,8 +19,11 @@
   var localState = {
     selectedAccount: null,
     selectedWorkId: null,
-    workSort: "completion", // completion | views
+    workSort: "completion", // completion | views | gain
     showEvidence: false,
+    creatorSearch: "",
+    creatorSort: "samples", // samples | completion | gain
+    compareAccount: "",
     urlInput: "",
     showExtraInputs: false,
     customTitle: "",
@@ -260,182 +263,65 @@
     return hit ? hit.label : id;
   }
 
-  function render(container) {
-    if (!container) return;
-    var works = Store.getFilteredWorks();
-    var creators = Strategy.listCreators(works);
-
-    if (!creators.length) {
-      container.innerHTML =
-        '<div class="comic-card is-cream" style="text-align:center;padding:40px 20px;">' +
-        Chars.renderAvatar("shinchan-confused", { size: 64 }) +
-        '<div style="font-weight:800;margin-top:10px;">当前平台筛选下暂无对标博主数据</div>' +
-        '<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;">请切换顶部平台胶囊或前往 M2 导入数据。</div>' +
-        '</div>';
-      return;
+  function creatorBadgeHtml(c) {
+    if (!c || c.insufficient || c.verdict === "insufficient") {
+      return '<span class="tag tag-cream" style="font-size:10px;padding:0 6px;">样本&lt;3</span>';
     }
+    if (c.verdict === "vertical") {
+      return '<span class="tag tag-pink" style="font-size:10px;padding:0 6px;">垂直</span>';
+    }
+    if (c.verdict === "matrix") {
+      return '<span class="tag tag-blue" style="font-size:10px;padding:0 6px;">矩阵</span>';
+    }
+    return '<span class="tag tag-steady" style="font-size:10px;padding:0 6px;">混合</span>';
+  }
 
-    var activeCreator = creators.find(function (c) { return c.accountName === localState.selectedAccount; }) || creators[0];
-    localState.selectedAccount = activeCreator.accountName;
-    Store.getState().lastCreatorKey = activeCreator.accountName;
-
-    var report = Strategy.evaluateCreator(activeCreator.works);
-
-    var sortedWorks = activeCreator.works.slice().sort(function (a, b) {
-      return localState.workSort === "views"
-        ? (b.views || 0) - (a.views || 0)
-        : (b.completionRate || 0) - (a.completionRate || 0);
+  function filterAndSortCreators(creators) {
+    var q = String(localState.creatorSearch || "").trim().toLowerCase();
+    var list = (creators || []).filter(function (c) {
+      if (!q) return true;
+      var hay = [c.accountName, c.niche, pfLabel(c.primaryPlatform), c.verdictBadge].join(" ").toLowerCase();
+      return hay.indexOf(q) >= 0;
     });
+    return list.slice().sort(function (a, b) {
+      if (localState.creatorSort === "completion") {
+        return (b.medianCompletion || 0) - (a.medianCompletion || 0) || b.sampleCount - a.sampleCount;
+      }
+      if (localState.creatorSort === "gain") {
+        return (b.avgFollowerGain || 0) - (a.avgFollowerGain || 0) || b.sampleCount - a.sampleCount;
+      }
+      return b.sampleCount - a.sampleCount || b.totalViews - a.totalViews;
+    });
+  }
 
-    var activeWork = sortedWorks.find(function (w) { return w.workId === localState.selectedWorkId; }) || sortedWorks[0];
-    localState.selectedWorkId = activeWork ? activeWork.workId : null;
-    var essence = activeWork ? Strategy.extractWorkEssence(activeWork, activeCreator.works) : null;
-
-    var creatorsListHtml = creators.map(function (c) {
-      var isOn = c.accountName === activeCreator.accountName;
-      var smallTag = c.sampleCount < 3 ? '<span class="tag tag-cream" style="font-size:10px;">样本&lt;3</span>' : '';
+  function buildCreatorListHtml(creators, activeAccount) {
+    var visible = filterAndSortCreators(creators);
+    if (!visible.length) {
+      return '<div style="text-align:center;color:var(--ink-3);font-size:12px;padding:18px 8px;">未找到匹配的博主，试试清空搜索词。</div>';
+    }
+    return visible.map(function (c) {
+      var isOn = c.accountName === activeAccount;
       return (
         '<button type="button" class="creator-item' + (isOn ? " is-active" : "") + '" data-pick-creator="' + esc(c.accountName) + '">' +
         '  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
-        '    <strong style="font-size:13.5px;">' + esc(c.accountName) + '</strong>' +
-        '    ' + smallTag +
+        '    <strong style="font-size:13.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(c.accountName) + '</strong>' +
+        '    ' + creatorBadgeHtml(c) +
         '  </div>' +
-        '  <div class="muted-on-active" style="font-size:11.5px;color:var(--ink-soft);">' +
+        '  <div style="font-size:11.3px;color:var(--ink-2);">' +
         '    ' + esc(pfLabel(c.primaryPlatform)) + ' · ' + esc(c.niche) + ' · ' + c.sampleCount + ' 条样本' +
         '  </div>' +
-        '  <div class="tabular-nums muted-on-active" style="font-size:11.5px;font-weight:700;">' +
+        '  <div class="tabular-nums" style="font-size:11.2px;color:var(--ink-3);font-weight:700;">' +
         '    中位完播 ' + c.medianCompletion + '% · 均涨粉 +' + c.avgFollowerGain +
         '  </div>' +
         '</button>'
       );
     }).join("");
+  }
 
-    // 区 2：小样本保护 vs 完整白盒决策仪表盘
-    var verdictHtml = "";
-    if (report.insufficient) {
-      verdictHtml =
-        '<div class="comic-card" style="background:#FFF8D6;margin-bottom:18px;display:flex;align-items:center;gap:16px;">' +
-        Chars.renderAvatar("shinchan-confused", { size: 70 }) +
-        '  <div>' +
-        '    <span class="tag tag-steady" style="margin-bottom:6px;">小样本保护已触发</span>' +
-        '    <h3 style="font-size:16px;font-weight:800;">暂不强行判定「矩阵 vs 垂直」模式</h3>' +
-        '    <p style="font-size:13px;color:var(--ink-soft);margin-top:4px;">' + esc(report.message) + ' 请直接查看下方「单条爆款作品精华拆解」，或在顶部切换「全部平台」查看该账号跨平台样本。</p>' +
-        '  </div>' +
-        '</div>';
-    } else {
-      var dimBars = report.dimensions.map(function (d) {
-        var color = d.score >= 85 ? "#49B886" : d.score >= 70 ? "#2F8EE5" : d.score >= 55 ? "#E86658" : "#F5C451";
-        return (
-          '<div>' +
-          '  <div class="dim-row-head"><span>' + esc(d.label) + '</span><span class="tabular-nums" style="color:var(--ink-2);">' + d.score + ' 分</span></div>' +
-          '  <div class="energy-bar"><div class="energy-fill" style="width:' + d.score + '%;background-color:' + color + ';"></div></div>' +
-          '</div>'
-        );
-      }).join("");
-
-      var evidenceRows = report.dimensions.map(function (d) {
-        return '<div style="margin-bottom:7px;"><strong>' + esc(d.label) + '（' + d.score + '分）：</strong><code>' + esc(d.formula) + '</code><div style="color:var(--ink-2);">实测输入：' + esc(d.rawText) + '</div></div>';
-      }).join("");
-
-      var checklistHtml = (report.playbookChecklist || []).map(function (it, idx) {
-        return '<div class="act-item"><span class="act-dot">' + (idx + 1) + '</span><span>' + esc(it) + '</span></div>';
-      }).join("");
-
-      var vRatio = Math.max(15, Math.min(85, Math.round((report.verticalScore / ((report.verticalScore + report.matrixScore) || 1)) * 100)));
-
-      verdictHtml =
-        '<div class="verdict-hero is-' + report.verdict + '">' +
-        '  <div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1;">' +
-        '    <div class="rank-stamp" title="流派等级">' + esc(report.rank) + '</div>' +
-        '    <div>' +
-        '      <h2 style="font-size:19px;font-weight:800;">' + esc(report.verdictLabel) + '</h2>' +
-        '      <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;">' + esc(report.summary) + '</div>' +
-        '      <div style="display:flex;align-items:center;gap:10px;margin-top:9px;font-size:12px;font-weight:700;flex-wrap:wrap;">' +
-        '        <span style="color:var(--coral);">垂直倾向 ' + report.verticalScore + '</span>' +
-        '        <span class="v-compare-bar"><span style="width:' + vRatio + '%;"></span></span>' +
-        '        <span style="color:var(--blue-text);">矩阵倾向 ' + report.matrixScore + '</span>' +
-        '        <span style="color:var(--ink-3);font-weight:500;">（差值 ' + report.diff + '，阈值 ±' + report.threshold + '）</span>' +
-        '      </div>' +
-        '    </div>' +
-        '  </div>' +
-        Chars.renderAvatar("shinchan", { size: 78, alt: "蜡笔小新竖大拇指" }) +
-        '</div>' +
-
-        '<div class="kpi-strip">' +
-        '  <div class="kpi-strip-item"><div class="kpi-label">粉丝总量（示例）</div><div class="kpi-value">' + (activeCreator.fansTotal >= 10000 ? (activeCreator.fansTotal / 10000).toFixed(1) + " 万" : activeCreator.fansTotal) + '</div><div class="kpi-sub">' + esc(activeCreator.niche) + '赛道</div></div>' +
-        '  <div class="kpi-strip-item is-highlight"><div class="kpi-label">完播率中位数</div><div class="kpi-value tabular-nums" style="color:var(--blue-text);">' + activeCreator.medianCompletion + '%</div><div class="kpi-sub">抗极端爆款干扰</div></div>' +
-        '  <div class="kpi-strip-item"><div class="kpi-label">单条平均涨粉</div><div class="kpi-value tabular-nums">+' + Number(activeCreator.avgFollowerGain).toLocaleString() + '</div><div class="kpi-sub">每千播转化 ' + report.stats.gainPer1k + ' 人</div></div>' +
-        '  <div class="kpi-strip-item"><div class="kpi-label">入库分析样本</div><div class="kpi-value tabular-nums">' + activeCreator.sampleCount + ' 条</div><div class="kpi-sub">满足判定阈值 ≥ 3</div></div>' +
-        '</div>' +
-
-        '<div class="comic-card is-data" style="margin-bottom:16px;">' +
-        '  <div class="grid-2" style="align-items:center;">' +
-        '    <div id="m3RadarSlot" style="min-height:240px;"></div>' +
-        '    <div>' +
-        '      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
-        '        <span style="font-size:14px;font-weight:800;">五维白盒评分构成</span>' +
-        '        <button type="button" id="btnToggleEvidence" class="text-link-btn">' + (localState.showEvidence ? "收起计算公式" : "查看计算公式 →") + '</button>' +
-        '      </div>' +
-        '      <div class="dim-bar-list">' + dimBars + '</div>' +
-        '    </div>' +
-        '  </div>' +
-        '  <div id="m3EvidenceDrawer" class="evidence-drawer"' + (localState.showEvidence ? "" : " hidden") + '>' +
-        '    <div style="font-weight:800;margin-bottom:6px;">计算公式与实测数值透明展开（差值阈值 ±' + report.threshold + '）</div>' +
-        '    ' + evidenceRows +
-        '  </div>' +
-        '</div>' +
-
-        '<div class="comic-card is-data" style="margin-bottom:16px;">' +
-        '  <div style="font-weight:800;font-size:13.5px;">落地执行清单（' + esc(report.badge) + '模式）</div>' +
-        '  <div class="act-grid">' + checklistHtml + '</div>' +
-        '</div>';
-    }
-
-    // 区 3：单条爆款精华拆解卡
-    var workListHtml = sortedWorks.map(function (w) {
-      var on = activeWork && w.workId === activeWork.workId;
-      return (
-        '<button type="button" class="work-pick-btn' + (on ? " is-active" : "") + '" data-pick-work="' + esc(w.workId) + '">' +
-        '  <div style="font-weight:700;line-height:1.35;">' + esc(w.title) + '</div>' +
-        '  <div class="tabular-nums" style="font-size:11px;color:var(--ink-muted);">完播 ' + w.completionRate + '% · 播放 ' + Number(w.views).toLocaleString() + ' · ' + w.durationSec + 's</div>' +
-        '</button>'
-      );
-    }).join("");
-
-    var essenceHtml = essence ? (
-      '<div style="display:flex;flex-direction:column;gap:12px;">' +
-      '  <div>' +
-      '    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
-      '      <span class="tag tag-blue">' + esc(essence.hookType) + '</span>' +
-      '      <span class="tag tag-mint">' + esc(essence.goldenDur) + '</span>' +
-      essence.densityLabels.map(function (l) { return '<span class="tag tag-cream">' + esc(l) + '</span>'; }).join("") +
-      '    </div>' +
-      '    <h4 style="font-size:14.5px;line-height:1.4;">' + esc(essence.work.title) + '</h4>' +
-      '    <div class="tabular-nums" style="font-size:12px;color:var(--ink-soft);margin-top:4px;">' +
-      '      播放 ' + Number(essence.work.views).toLocaleString() + ' · 完播 ' + essence.work.completionRate + '%（较博主中位 ' + (essence.vsMedianDelta >= 0 ? "+" : "") + essence.vsMedianDelta + '%）· 前3秒留存 ' + essence.work.retention3s + '%' +
-      '    </div>' +
-      '  </div>' +
-      '  <div>' +
-      '    <div style="font-size:12px;font-weight:800;margin-bottom:5px;">互动触发点构成（点赞 / 评论 / 收藏 / 转发）</div>' +
-      '    <div class="stacked-bar">' +
-      '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.likePct + '%;background:#0095E8;" title="点赞 ' + essence.interactionBreakdown.likePct + '%"></div>' +
-      '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.commentPct + '%;background:#FF4D4F;" title="评论 ' + essence.interactionBreakdown.commentPct + '%"></div>' +
-      '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.collectPct + '%;background:#20C997;" title="收藏 ' + essence.interactionBreakdown.collectPct + '%"></div>' +
-      '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.sharePct + '%;background:#FF922B;" title="转发 ' + essence.interactionBreakdown.sharePct + '%"></div>' +
-      '    </div>' +
-      '    <div class="tabular-nums" style="font-size:11.5px;color:var(--ink-soft);margin-top:5px;">' +
-      '      点赞 ' + essence.interactionBreakdown.likePct + '% · 评论 ' + essence.interactionBreakdown.commentPct + '% · 收藏 ' + essence.interactionBreakdown.collectPct + '% · 转发 ' + essence.interactionBreakdown.sharePct + '%' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="comic-card is-cream" style="box-shadow:none;padding:10px 12px;font-size:12.5px;">' +
-      '    <strong>可复用结构公式：</strong>' + esc(essence.formula) +
-      '  </div>' +
-      '  <div style="display:flex;justify-content:flex-end;">' +
-      '    <button type="button" id="btnM3SendWorkM5" class="btn btn-door btn-sm">' + Chars.renderAvatar("doraemon-door", { size: 17 }) + ' 一键送去 M5 仿写发散</button>' +
-      '  </div>' +
-      '</div>'
-    ) : "";
-
+  function render(container) {
+    if (!container) return;
+    var works = Store.getFilteredWorks();
+    var creators = Strategy.listCreators(works);
     var pfTabs = global.SMW_APP && global.SMW_APP.buildPlatformTabsHtml ? global.SMW_APP.buildPlatformTabsHtml(Store.getState().globalPlatform, "data-m3-pf") : "";
     var analyzer = global.SMW_VideoAnalyzer;
     var demoChipsHtml = analyzer && analyzer.DEMO_LINKS ? analyzer.DEMO_LINKS.map(function (d) {
@@ -485,83 +371,435 @@
       '  </div>' +
       '</section>';
 
-    container.innerHTML =
-      analyzerCardHtml +
+    var toolbarHtml =
       '<div class="toolbar-row" style="margin-bottom:14px;">' +
       '  <span style="font-size:13px;color:var(--ink-2);">基于白盒确定性公式评估账号稳定性与转化效率，判断「垂直深耕单号」还是「1 主号 + N 矩阵赛马」。</span>' +
       pfTabs +
-      '</div>' +
-      '<div class="split-m3">' +
-      '  <div class="comic-card is-data" style="padding:14px 12px;">' +
-      '    <div class="card-head" style="padding:0 6px 8px;border-bottom:1px solid #ECEEF3;margin-bottom:8px;">' +
-      '      <h3 class="card-title" style="font-size:14px;">对标博主</h3>' +
-      '      <span style="font-size:11.5px;color:var(--ink-3);">共 ' + creators.length + ' 位</span>' +
-      '    </div>' +
-      '    <div class="creator-list">' + creatorsListHtml + '</div>' +
-      '  </div>' +
-
-      '  <div style="min-width:0;">' +
-      verdictHtml +
-
-      '    <div class="comic-card is-data">' +
-      '      <div class="card-head">' +
-      '        <h3 class="card-title">单条爆款作品精华提炼卡</h3>' +
-      '        <select id="m3WorkSort" class="select" aria-label="排序爆款作品">' +
-      '          <option value="completion"' + (localState.workSort === "completion" ? " selected" : "") + '>按完播率 Top</option>' +
-      '          <option value="views"' + (localState.workSort === "views" ? " selected" : "") + '>按播放量 Top</option>' +
-      '        </select>' +
-      '      </div>' +
-      '      <div class="grid-2" style="align-items:start;">' +
-      '        <div style="display:flex;flex-direction:column;gap:8px;max-height:310px;overflow-y:auto;padding-right:4px;">' + workListHtml + '</div>' +
-      '        <div>' + essenceHtml + '</div>' +
-      '      </div>' +
-      '    </div>' +
-      '  </div>' +
       '</div>';
 
-    if (!report.insufficient) {
-      Charts.renderRadarChart(container.querySelector("#m3RadarSlot"), report.dimensions);
-      container.querySelector("#btnToggleEvidence").addEventListener("click", function () {
-        localState.showEvidence = !localState.showEvidence;
-        var dr = container.querySelector("#m3EvidenceDrawer");
-        dr.hidden = !localState.showEvidence;
-        this.textContent = localState.showEvidence ? "收起白盒判定依据 ▲" : "展开白盒判定依据 ▼";
+    var activeCreator = null;
+    var activeWork = null;
+    var report = null;
+    var compareCreator = null;
+    var compareReport = null;
+    var essence = null;
+    var lowerHtml = "";
+
+    if (!creators.length) {
+      lowerHtml =
+        '<div class="comic-card is-cream m3-empty-box">' +
+        Chars.renderAvatar("shinchan-confused", { size: 68, alt: "暂无样本" }) +
+        '  <div style="font-weight:800;font-size:15px;margin-top:8px;">当前平台筛选下暂无对标博主数据</div>' +
+        '  <div style="font-size:12.5px;color:var(--ink-2);margin-top:4px;">上半区「作品链接 & 四层深度分析台」仍可正常使用；如需查看博主诊断，请切回全部平台或前往 M2 导入数据。</div>' +
+        '  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">' +
+        '    <button type="button" id="btnM3ResetPlatform" class="btn btn-primary btn-sm">切回全部平台</button>' +
+        '    <button type="button" id="btnM3EmptyGotoM2" class="btn btn-ghost btn-sm">前往 M2 导入数据</button>' +
+        '  </div>' +
+        '</div>';
+    } else {
+      activeCreator = creators.find(function (c) { return c.accountName === localState.selectedAccount; }) || creators[0];
+      localState.selectedAccount = activeCreator.accountName;
+      Store.getState().lastCreatorKey = activeCreator.accountName;
+
+      report = Strategy.evaluateCreator(activeCreator.works);
+
+      var comparableCreators = creators.filter(function (c) {
+        return c.accountName !== activeCreator.accountName && !c.insufficient && c.sampleCount >= 3;
       });
+      compareCreator = comparableCreators.find(function (c) { return c.accountName === localState.compareAccount; }) || null;
+      if (!compareCreator && localState.compareAccount) localState.compareAccount = "";
+      compareReport = compareCreator ? Strategy.evaluateCreator(compareCreator.works) : null;
+      if (compareReport && compareReport.insufficient) {
+        compareCreator = null;
+        compareReport = null;
+      }
+
+      var sortedWorks = activeCreator.works.slice().sort(function (a, b) {
+        if (localState.workSort === "views") return (b.views || 0) - (a.views || 0);
+        if (localState.workSort === "gain") return (b.followerGain || 0) - (a.followerGain || 0);
+        return (b.completionRate || 0) - (a.completionRate || 0);
+      });
+
+      activeWork = sortedWorks.find(function (w) { return w.workId === localState.selectedWorkId; }) || sortedWorks[0];
+      localState.selectedWorkId = activeWork ? activeWork.workId : null;
+      essence = activeWork ? Strategy.extractWorkEssence(activeWork, activeCreator.works) : null;
+
+      var creatorsListHtml = buildCreatorListHtml(creators, activeCreator.accountName);
+
+      // 区 2：小样本保护 vs 完整白盒决策仪表盘
+      var verdictHtml = "";
+      if (report.insufficient) {
+        verdictHtml =
+          '<div class="comic-card m3-small-sample-card">' +
+          Chars.renderAvatar("shinchan-confused", { size: 70, alt: "小样本保护" }) +
+          '  <div style="flex:1;min-width:220px;">' +
+          '    <span class="tag tag-steady" style="margin-bottom:6px;">小样本保护已触发</span>' +
+          '    <h3 style="font-size:16px;font-weight:800;">暂不强行判定「矩阵 vs 垂直」模式</h3>' +
+          '    <p style="font-size:12.8px;color:var(--ink-2);margin-top:4px;line-height:1.55;">' + esc(report.message) + ' 可直接查看下方「单条爆款作品精华拆解」，或切回全部平台汇总跨平台样本。</p>' +
+          (Store.getState().globalPlatform !== "all"
+            ? '<button type="button" id="btnM3ResetPlatformSmall" class="btn btn-cream btn-sm" style="margin-top:10px;">切回全部平台查看跨平台样本</button>'
+            : '') +
+          '  </div>' +
+          '</div>';
+      } else {
+        var creatorKbCard = Strategy.buildCreatorKnowledgeCard ? Strategy.buildCreatorKnowledgeCard(report, activeCreator) : null;
+        var creatorCardSaved = creatorKbCard ? isCardSaved(creatorKbCard) : false;
+
+        var dimBars = report.dimensions.map(function (d, i) {
+          var color = d.score >= 85 ? "#49B886" : d.score >= 70 ? "#2F8EE5" : d.score >= 55 ? "#E86658" : "#F5C451";
+          var deltaHtml = "";
+          if (compareReport && compareReport.dimensions && compareReport.dimensions[i]) {
+            var cd = compareReport.dimensions[i];
+            var diff = (d.score || 0) - (cd.score || 0);
+            var cls = diff > 0 ? "is-pos" : (diff < 0 ? "is-neg" : "is-flat");
+            deltaHtml = '<span class="m3-delta-pill ' + cls + '" title="对比 ' + esc(compareCreator.accountName) + '（' + cd.score + '分）">' + (diff > 0 ? "+" : "") + diff + '</span>';
+          }
+          return (
+            '<div>' +
+            '  <div class="dim-row-head">' +
+            '    <span>' + esc(d.label) + '</span>' +
+            '    <span class="tabular-nums" style="display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);">' + d.score + ' 分' + deltaHtml + '</span>' +
+            '  </div>' +
+            '  <div class="energy-bar"><div class="energy-fill" style="width:' + d.score + '%;background-color:' + color + ';"></div></div>' +
+            '</div>'
+          );
+        }).join("");
+
+        var compareOptionsHtml =
+          '<option value="">对比另一位博主（单人模式）</option>' +
+          comparableCreators.map(function (c) {
+            return '<option value="' + esc(c.accountName) + '"' + (localState.compareAccount === c.accountName ? " selected" : "") + '>vs ' + esc(c.accountName) + '（' + esc(c.verdictBadge) + '）</option>';
+          }).join("");
+
+        var compareStripHtml = (compareReport && compareCreator) ? (
+          '<div class="m3-compare-strip">' +
+          '  <span><strong>双博主对照：</strong>' + esc(activeCreator.accountName) + '（' + esc(report.badge) + ' · 中位完播 ' + report.stats.medianCompletion + '%）' +
+          '  <strong style="color:var(--pink-text);margin:0 4px;">vs</strong>' +
+          esc(compareCreator.accountName) + '（' + esc(compareReport.badge) + ' · 中位完播 ' + compareReport.stats.medianCompletion + '%）</span>' +
+          '  <span class="tabular-nums" style="font-size:11.5px;color:var(--ink-2);">千播涨粉：' + report.stats.gainPer1k + ' vs ' + compareReport.stats.gainPer1k + '</span>' +
+          '</div>'
+        ) : '';
+
+        var evidenceRows = report.dimensions.map(function (d) {
+          return '<div style="margin-bottom:7px;"><strong>' + esc(d.label) + '（' + d.score + '分）：</strong><code>' + esc(d.formula) + '</code><div style="color:var(--ink-2);">实测输入：' + esc(d.rawText) + '</div></div>';
+        }).join("");
+
+        var checklistHtml = (report.playbookChecklist || []).map(function (it, idx) {
+          return '<div class="act-item"><span class="act-dot">' + (idx + 1) + '</span><span>' + esc(it) + '</span></div>';
+        }).join("");
+
+        var vRatio = Math.max(15, Math.min(85, Math.round((report.verticalScore / ((report.verticalScore + report.matrixScore) || 1)) * 100)));
+
+        verdictHtml =
+          '<div class="verdict-hero is-' + report.verdict + '">' +
+          '  <span class="washi-tape ' + (report.verdict === "vertical" ? "is-pink" : (report.verdict === "matrix" ? "is-blue" : "is-yellow")) + ' m3-verdict-tape" aria-hidden="true"></span>' +
+          '  <div style="display:flex;align-items:center;gap:16px;min-width:0;flex:1;">' +
+          '    <div class="rank-stamp is-' + report.verdict + '" title="流派等级">' + esc(report.rank) + '</div>' +
+          '    <div style="min-width:0;flex:1;">' +
+          '      <h2 style="font-size:19px;font-weight:800;">' + esc(report.verdictLabel) + '</h2>' +
+          '      <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.5;">' + esc(report.summary) + '</div>' +
+          '      <div style="display:flex;align-items:center;gap:10px;margin-top:9px;font-size:12px;font-weight:700;flex-wrap:wrap;">' +
+          '        <span style="color:var(--pink-text);">垂直倾向 ' + report.verticalScore + '</span>' +
+          '        <span class="v-compare-bar"><span style="width:' + vRatio + '%;"></span></span>' +
+          '        <span style="color:var(--blue-text);">矩阵倾向 ' + report.matrixScore + '</span>' +
+          '        <span style="color:var(--ink-3);font-weight:500;">（差值 ' + report.diff + '，阈值 ±' + report.threshold + '）</span>' +
+          '      </div>' +
+          '      <div class="m3-verdict-actions">' +
+          '        <button type="button" id="btnM3SaveCreatorKb" class="btn btn-sm ' + (creatorCardSaved ? "btn-green" : "btn-primary") + '"' + (creatorCardSaved ? " disabled" : "") + '>' + Chars.renderIcon("book", { size: 13 }) + '<span>' + (creatorCardSaved ? "已存入 M6 ✓" : "存入 M6 知识库") + '</span></button>' +
+          '        <button type="button" id="btnM3ExportStrategyMd" class="btn btn-ghost btn-sm">' + Chars.renderIcon("download", { size: 13 }) + '<span>导出诊断书 MD</span></button>' +
+          '      </div>' +
+          '    </div>' +
+          '  </div>' +
+          Chars.renderAvatar("shinchan", { size: 78, alt: "蜡笔小新竖大拇指" }) +
+          '</div>' +
+
+          '<div class="kpi-strip m3-kpi-strip">' +
+          '  <div class="kpi-strip-item"><div class="kpi-label">粉丝总量（示例）</div><div class="kpi-value">' + (activeCreator.fansTotal >= 10000 ? (activeCreator.fansTotal / 10000).toFixed(1) + " 万" : activeCreator.fansTotal) + '</div><div class="kpi-sub">' + esc(activeCreator.niche) + '赛道</div></div>' +
+          '  <div class="kpi-strip-item is-highlight"><div class="kpi-label">完播率中位数</div><div class="kpi-value tabular-nums" style="color:var(--blue-text);">' + activeCreator.medianCompletion + '%</div><div class="kpi-sub">抗极端爆款干扰</div></div>' +
+          '  <div class="kpi-strip-item"><div class="kpi-label">单条平均涨粉</div><div class="kpi-value tabular-nums">+' + Number(activeCreator.avgFollowerGain).toLocaleString() + '</div><div class="kpi-sub">每千播转化 ' + report.stats.gainPer1k + ' 人</div></div>' +
+          '  <div class="kpi-strip-item"><div class="kpi-label">入库分析样本</div><div class="kpi-value tabular-nums">' + activeCreator.sampleCount + ' 条</div><div class="kpi-sub">满足判定阈值 ≥ 3</div></div>' +
+          '</div>' +
+
+          '<div class="comic-card is-data" style="margin-bottom:16px;">' +
+          '  <div class="card-head" style="margin-bottom:10px;">' +
+          '    <div class="card-title-group"><h3 class="card-title">五维白盒评分构成</h3><span class="tag tag-blue">确定性公式</span></div>' +
+          '    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '      <select id="m3CompareSelect" class="select" aria-label="对比另一位博主"' + (comparableCreators.length ? "" : " disabled") + ' style="font-size:12px;padding:4px 9px;">' + compareOptionsHtml + '</select>' +
+          '      <button type="button" id="btnToggleEvidence" class="text-link-btn">' + (localState.showEvidence ? "收起白盒计算依据 ▲" : "展开白盒计算依据 ▼") + '</button>' +
+          '    </div>' +
+          '  </div>' +
+          compareStripHtml +
+          '  <div class="grid-2" style="align-items:center;">' +
+          '    <div id="m3RadarSlot" style="min-height:240px;"></div>' +
+          '    <div class="dim-bar-list">' + dimBars + '</div>' +
+          '  </div>' +
+          '  <div id="m3EvidenceDrawer" class="evidence-drawer"' + (localState.showEvidence ? "" : " hidden") + '>' +
+          '    <div style="font-weight:800;margin-bottom:6px;">计算公式与实测数值透明展开（差值阈值 ±' + report.threshold + '）</div>' +
+          '    ' + evidenceRows +
+          '  </div>' +
+          '</div>' +
+
+          '<div class="comic-card is-data" style="margin-bottom:16px;">' +
+          '  <div style="font-weight:800;font-size:13.5px;">落地执行清单（' + esc(report.badge) + '模式）</div>' +
+          '  <div class="act-grid">' + checklistHtml + '</div>' +
+          '</div>';
+      }
+
+      // 区 3：单条爆款精华拆解卡
+      var workListHtml = sortedWorks.map(function (w) {
+        var on = activeWork && w.workId === activeWork.workId;
+        return (
+          '<button type="button" class="work-pick-btn' + (on ? " is-active" : "") + '" data-pick-work="' + esc(w.workId) + '">' +
+          '  <div style="font-weight:700;line-height:1.35;">' + esc(w.title) + '</div>' +
+          '  <div class="tabular-nums" style="font-size:11px;color:var(--ink-3);">完播 ' + w.completionRate + '% · 播放 ' + Number(w.views).toLocaleString() + ' · 涨粉 +' + (w.followerGain || 0) + ' · ' + w.durationSec + 's</div>' +
+          '</button>'
+        );
+      }).join("");
+
+      var essenceHtml = essence ? (
+        '<div style="display:flex;flex-direction:column;gap:12px;">' +
+        '  <div>' +
+        '    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">' +
+        '      <span class="tag tag-blue">' + esc(essence.hookType) + '</span>' +
+        '      <span class="tag tag-mint">' + esc(essence.goldenDur) + '</span>' +
+        essence.densityLabels.map(function (l) { return '<span class="tag tag-cream">' + esc(l) + '</span>'; }).join("") +
+        '    </div>' +
+        '    <h4 style="font-size:14.5px;line-height:1.4;">' + esc(essence.work.title) + '</h4>' +
+        '    <div class="tabular-nums" style="font-size:12px;color:var(--ink-2);margin-top:4px;">' +
+        '      播放 ' + Number(essence.work.views).toLocaleString() + ' · 完播 ' + essence.work.completionRate + '%（较博主中位 ' + (essence.vsMedianDelta >= 0 ? "+" : "") + essence.vsMedianDelta + '%）· 前3秒留存 ' + essence.work.retention3s + '%' +
+        '    </div>' +
+        '  </div>' +
+        '  <div>' +
+        '    <div style="font-size:12px;font-weight:800;margin-bottom:5px;">互动触发点构成（点赞 / 评论 / 收藏 / 转发）</div>' +
+        '    <div class="stacked-bar">' +
+        '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.likePct + '%;background:#0095E8;" title="点赞 ' + essence.interactionBreakdown.likePct + '%"></div>' +
+        '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.commentPct + '%;background:#FF4D4F;" title="评论 ' + essence.interactionBreakdown.commentPct + '%"></div>' +
+        '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.collectPct + '%;background:#20C997;" title="收藏 ' + essence.interactionBreakdown.collectPct + '%"></div>' +
+        '      <div class="stacked-seg" style="width:' + essence.interactionBreakdown.sharePct + '%;background:#FF922B;" title="转发 ' + essence.interactionBreakdown.sharePct + '%"></div>' +
+        '    </div>' +
+        '    <div class="tabular-nums" style="font-size:11.5px;color:var(--ink-2);margin-top:5px;">' +
+        '      点赞 ' + essence.interactionBreakdown.likePct + '% · 评论 ' + essence.interactionBreakdown.commentPct + '% · 收藏 ' + essence.interactionBreakdown.collectPct + '% · 转发 ' + essence.interactionBreakdown.sharePct + '%' +
+        '    </div>' +
+        '  </div>' +
+        '  <div class="comic-card is-cream" style="box-shadow:none;padding:10px 12px;font-size:12.5px;">' +
+        '    <strong>可复用结构公式：</strong>' + esc(essence.formula) +
+        '  </div>' +
+        '  <div class="m3-work-actions">' +
+        '    <button type="button" id="btnM3OpenWorkDrawer" class="btn btn-ghost btn-sm">' + Chars.renderIcon("edit", { size: 13 }) + '<span>复盘抽屉打标签</span></button>' +
+        '    <button type="button" id="btnM3ExportWorkMd" class="btn btn-ghost btn-sm">' + Chars.renderIcon("download", { size: 13 }) + '<span>导出拆解 MD</span></button>' +
+        '    <button type="button" id="btnM3SendWorkM5" class="btn btn-door btn-sm">' + Chars.renderAvatar("doraemon-door", { size: 17 }) + ' 一键送去 M5 仿写发散</button>' +
+        '  </div>' +
+        '</div>'
+      ) : "";
+
+      lowerHtml =
+        '<div class="split-m3">' +
+        '  <div class="comic-card is-data m3-creator-panel">' +
+        '    <div class="card-head" style="padding:0 4px 8px;border-bottom:1px solid #ECEEF3;margin-bottom:8px;">' +
+        '      <h3 class="card-title" style="font-size:14px;">对标博主</h3>' +
+        '      <span id="m3CreatorCount" style="font-size:11.5px;color:var(--ink-3);">共 ' + creators.length + ' 位</span>' +
+        '    </div>' +
+        '    <div class="m3-creator-controls">' +
+        '      <div class="m1-search-box" style="width:100%;">' +
+        Chars.renderIcon("search", { size: 13 }) +
+        '        <input id="m3CreatorSearch" class="m1-search-input" type="search" value="' + esc(localState.creatorSearch) + '" placeholder="搜博主 / 赛道 / 流派…" aria-label="搜索对标博主" style="width:100%;padding:5px 8px 5px 28px;font-size:12px;" />' +
+        '      </div>' +
+        '      <select id="m3CreatorSort" class="select" aria-label="排序对标博主" style="width:100%;font-size:12px;padding:4px 8px;">' +
+        '        <option value="samples"' + (localState.creatorSort === "samples" ? " selected" : "") + '>排序：按样本数</option>' +
+        '        <option value="completion"' + (localState.creatorSort === "completion" ? " selected" : "") + '>排序：按中位完播率</option>' +
+        '        <option value="gain"' + (localState.creatorSort === "gain" ? " selected" : "") + '>排序：按单条均涨粉</option>' +
+        '      </select>' +
+        '    </div>' +
+        '    <div id="m3CreatorList" class="creator-list">' + creatorsListHtml + '</div>' +
+        '  </div>' +
+
+        '  <div style="min-width:0;">' +
+        verdictHtml +
+
+        '    <div class="comic-card is-data">' +
+        '      <div class="card-head">' +
+        '        <h3 class="card-title">单条爆款作品精华提炼卡</h3>' +
+        '        <select id="m3WorkSort" class="select" aria-label="排序爆款作品">' +
+        '          <option value="completion"' + (localState.workSort === "completion" ? " selected" : "") + '>按完播率 Top</option>' +
+        '          <option value="views"' + (localState.workSort === "views" ? " selected" : "") + '>按播放量 Top</option>' +
+        '          <option value="gain"' + (localState.workSort === "gain" ? " selected" : "") + '>按涨粉 Top</option>' +
+        '        </select>' +
+        '      </div>' +
+        '      <div class="grid-2" style="align-items:start;">' +
+        '        <div style="display:flex;flex-direction:column;gap:8px;max-height:310px;overflow-y:auto;padding-right:4px;">' + workListHtml + '</div>' +
+        '        <div>' + essenceHtml + '</div>' +
+        '      </div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
     }
 
+    container.innerHTML = analyzerCardHtml + toolbarHtml + lowerHtml;
+
+    /* -------------------- 事件绑定 -------------------- */
     container.querySelectorAll("[data-m3-pf]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         Store.setGlobalPlatform(btn.getAttribute("data-m3-pf"));
       });
     });
 
-    container.querySelectorAll("[data-pick-creator]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        localState.selectedAccount = btn.getAttribute("data-pick-creator");
-        localState.selectedWorkId = null;
-        render(container);
+    var resetPfBtn = container.querySelector("#btnM3ResetPlatform");
+    if (resetPfBtn) {
+      resetPfBtn.addEventListener("click", function () {
+        Store.setGlobalPlatform("all");
       });
-    });
-
-    container.querySelectorAll("[data-pick-work]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        localState.selectedWorkId = btn.getAttribute("data-pick-work");
-        render(container);
+    }
+    var resetPfSmallBtn = container.querySelector("#btnM3ResetPlatformSmall");
+    if (resetPfSmallBtn) {
+      resetPfSmallBtn.addEventListener("click", function () {
+        Store.setGlobalPlatform("all");
       });
-    });
-
-    container.querySelector("#m3WorkSort").addEventListener("change", function (e) {
-      localState.workSort = e.target.value;
-      render(container);
-    });
-
-    var sendBtn = container.querySelector("#btnM3SendWorkM5");
-    if (sendBtn && activeWork) {
-      sendBtn.addEventListener("click", function () {
-        Store.sendWorkToM5(activeWork.workId);
-        Modules.switchTo("m5");
-        global.SMW_APP.toast("任意门已将该爆款送至 M5 仿写发散", "ok");
+    }
+    var emptyGotoM2 = container.querySelector("#btnM3EmptyGotoM2");
+    if (emptyGotoM2) {
+      emptyGotoM2.addEventListener("click", function () {
+        Modules.switchTo("m2");
       });
+    }
+
+    function bindCreatorClicks() {
+      container.querySelectorAll("[data-pick-creator]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          localState.selectedAccount = btn.getAttribute("data-pick-creator");
+          localState.selectedWorkId = null;
+          if (localState.compareAccount === localState.selectedAccount) {
+            localState.compareAccount = "";
+          }
+          render(container);
+        });
+      });
+    }
+
+    if (creators.length) {
+      bindCreatorClicks();
+
+      var creatorSearchEl = container.querySelector("#m3CreatorSearch");
+      if (creatorSearchEl) {
+        creatorSearchEl.addEventListener("input", function () {
+          localState.creatorSearch = creatorSearchEl.value;
+          var listEl = container.querySelector("#m3CreatorList");
+          var cntEl = container.querySelector("#m3CreatorCount");
+          var visible = filterAndSortCreators(creators);
+          if (listEl) listEl.innerHTML = buildCreatorListHtml(creators, localState.selectedAccount);
+          if (cntEl) cntEl.textContent = "显示 " + visible.length + " / " + creators.length + " 位";
+          bindCreatorClicks();
+        });
+      }
+
+      var creatorSortEl = container.querySelector("#m3CreatorSort");
+      if (creatorSortEl) {
+        creatorSortEl.addEventListener("change", function () {
+          localState.creatorSort = creatorSortEl.value;
+          var listEl = container.querySelector("#m3CreatorList");
+          if (listEl) listEl.innerHTML = buildCreatorListHtml(creators, localState.selectedAccount);
+          bindCreatorClicks();
+        });
+      }
+
+      if (report && !report.insufficient) {
+        var radarCompareOpts = (compareCreator && compareReport) ? {
+          primaryLabel: activeCreator.accountName,
+          label: compareCreator.accountName,
+          dimensions: compareReport.dimensions
+        } : null;
+        Charts.renderRadarChart(container.querySelector("#m3RadarSlot"), report.dimensions, radarCompareOpts);
+
+        var cmpSelect = container.querySelector("#m3CompareSelect");
+        if (cmpSelect) {
+          cmpSelect.addEventListener("change", function () {
+            localState.compareAccount = cmpSelect.value;
+            render(container);
+          });
+        }
+
+        container.querySelector("#btnToggleEvidence").addEventListener("click", function () {
+          localState.showEvidence = !localState.showEvidence;
+          var dr = container.querySelector("#m3EvidenceDrawer");
+          dr.hidden = !localState.showEvidence;
+          this.textContent = localState.showEvidence ? "收起白盒计算依据 ▲" : "展开白盒计算依据 ▼";
+        });
+
+        var saveCreatorBtn = container.querySelector("#btnM3SaveCreatorKb");
+        if (saveCreatorBtn) {
+          saveCreatorBtn.addEventListener("click", function () {
+            var card = Strategy.buildCreatorKnowledgeCard ? Strategy.buildCreatorKnowledgeCard(report, activeCreator) : null;
+            if (!card) return;
+            var res = Store.saveKnowledgeCard(card);
+            if (res.saved) {
+              global.SMW_APP.toast("已将博主诊断打法卡存入「06 个人知识库」", "ok");
+            } else if (res.duplicate) {
+              global.SMW_APP.toast("该博主诊断打法卡已在知识库中（已去重）", "warn");
+            }
+            saveCreatorBtn.disabled = true;
+            saveCreatorBtn.classList.remove("btn-primary");
+            saveCreatorBtn.classList.add("btn-green");
+            saveCreatorBtn.innerHTML = Chars.renderIcon("book", { size: 13 }) + '<span>已存入 M6 ✓</span>';
+            refreshKbBadge();
+          });
+        }
+
+        var exportStrategyBtn = container.querySelector("#btnM3ExportStrategyMd");
+        if (exportStrategyBtn) {
+          exportStrategyBtn.addEventListener("click", function () {
+            var md = global.SMW_TopicEngine && global.SMW_TopicEngine.exportStrategyMarkdown
+              ? global.SMW_TopicEngine.exportStrategyMarkdown(report)
+              : "";
+            if (!md) return;
+            downloadMarkdownFile(safeFilename(activeCreator.accountName + "_五维诊断书") + ".md", md);
+            global.SMW_APP.toast("已导出博主五维白盒诊断书 Markdown", "ok");
+          });
+        }
+      }
+
+      container.querySelectorAll("[data-pick-work]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          localState.selectedWorkId = btn.getAttribute("data-pick-work");
+          render(container);
+        });
+      });
+
+      var workSortEl = container.querySelector("#m3WorkSort");
+      if (workSortEl) {
+        workSortEl.addEventListener("change", function (e) {
+          localState.workSort = e.target.value;
+          render(container);
+        });
+      }
+
+      var openDrawerBtn = container.querySelector("#btnM3OpenWorkDrawer");
+      if (openDrawerBtn && activeWork) {
+        openDrawerBtn.addEventListener("click", function () {
+          if (global.SMW_APP && global.SMW_APP.openWorkDrawer) {
+            global.SMW_APP.openWorkDrawer(activeWork.workId);
+          }
+        });
+      }
+
+      var exportWorkBtn = container.querySelector("#btnM3ExportWorkMd");
+      if (exportWorkBtn && essence) {
+        exportWorkBtn.addEventListener("click", function () {
+          var md = global.SMW_TopicEngine && global.SMW_TopicEngine.exportBreakdownMarkdown
+            ? global.SMW_TopicEngine.exportBreakdownMarkdown(report, essence)
+            : "";
+          if (!md) return;
+          downloadMarkdownFile(safeFilename(activeWork.workId + "_爆款拆解") + ".md", md);
+          global.SMW_APP.toast("已导出单条爆款拆解 Markdown", "ok");
+        });
+      }
+
+      var sendBtn = container.querySelector("#btnM3SendWorkM5");
+      if (sendBtn && activeWork) {
+        sendBtn.addEventListener("click", function () {
+          Store.sendWorkToM5(activeWork.workId);
+          Modules.switchTo("m5");
+          global.SMW_APP.toast("任意门已将该爆款送至 M5 仿写发散", "ok");
+        });
+      }
     }
 
     // -------------------- 视频链接即时分析台 & 个人知识库快捷入口事件 --------------------

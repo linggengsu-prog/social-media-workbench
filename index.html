@@ -141,16 +141,20 @@
       </nav>
 
       <div class="sidebar-footer">
-        <div class="progress-widget" id="sidebarProgressWidget">
-          <span class="washi-tape is-pink" aria-hidden="true"></span>
-          <div id="sidebarMarukoSlot"></div>
-          <div class="progress-widget-text">
-            <div class="pw-title">本周复盘进度</div>
-            <div class="pw-sub" id="sidebarProgressText">已完成 3 / 4 步</div>
-            <div class="pw-bar-wrap">
-              <div class="pw-bar"><span id="sidebarProgressBar" style="width:75%;"></span></div>
-              <span class="pw-star" id="sidebarProgressStar"></span>
+        <div class="progress-widget-wrap">
+          <div id="sidebarProgressTopSlot" class="pw-top-art" aria-hidden="true"></div>
+          <div class="progress-widget" id="sidebarProgressWidget">
+            <span class="washi-tape is-pink" aria-hidden="true"></span>
+            <div id="sidebarMarukoSlot"></div>
+            <div class="progress-widget-text">
+              <div class="pw-title">本周复盘进度</div>
+              <div class="pw-sub" id="sidebarProgressText">已完成 3 / 4 步</div>
+              <div class="pw-bar-wrap">
+                <div class="pw-bar"><span id="sidebarProgressBar" style="width:75%;"></span></div>
+                <span class="pw-star" id="sidebarProgressStar"></span>
+              </div>
             </div>
+            <div id="sidebarProgressRightSlot" class="pw-right-art" aria-hidden="true"></div>
           </div>
         </div>
 
@@ -173,7 +177,8 @@
         </div>
 
         <div class="topbar-right">
-          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-36）" aria-label="规则自检"></button>
+          <span id="topbarMascotSlot" class="topbar-mascot hide-mobile" aria-hidden="true"></span>
+          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-50）" aria-label="规则自检"></button>
           <button type="button" id="btnTopModelChip" class="btn btn-icon btn-ghost" title="AI 模型适配层配置（离线模板模式）" aria-label="AI 引擎配置"></button>
           <button type="button" id="btnTopImport" class="btn btn-primary btn-sm">+ 导入新数据</button>
           <span id="topSparkleSlot" class="hide-mobile"></span>
@@ -215,7 +220,7 @@
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="selfTestModalTitle">
       <div class="card-head">
         <div class="card-title-group">
-          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-36）</h2>
+          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-50）</h2>
           <span id="selfTestSummaryChip" class="tag tag-mint">待运行</span>
         </div>
         <div class="toolbar-group">

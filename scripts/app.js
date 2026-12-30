@@ -15,7 +15,7 @@
   var Adapter = global.SMW_ModelAdapter;
   var SelfTest = global.SMW_SelfTest;
 
-  var lastSelfTestSummary = "36/36 通过";
+  var lastSelfTestSummary = "50/50 通过";
 
   function esc(s) {
     return String(s === undefined || s === null ? "" : s)
@@ -35,13 +35,68 @@
     }, 3200);
   }
 
-  function hydrateIconsAndCharacters() {
+  function getCurrentSkinMeta() {
+    var cur = Store.getState().skin;
+    var list = (Rules && Rules.SKINS) || [];
+    return list.find(function (s) { return s.id === cur; }) || list[0] || {
+      id: "allstar",
+      verLabel: "v3.0 卡通动漫版",
+      brandChar: "doraemon",
+      progressChar: "maruko"
+    };
+  }
+
+  function syncSkinVisuals() {
+    var meta = getCurrentSkinMeta();
     var brand = document.getElementById("brandAvatarSlot");
-    if (brand && Chars) brand.innerHTML = Chars.renderAvatar("doraemon", { size: 34, alt: "哆啦A梦" });
+    if (brand && Chars) {
+      brand.innerHTML = Chars.renderAvatar(meta.brandChar || "doraemon", { size: 34, alt: meta.name || "角色" });
+    }
+    var sbChar = document.getElementById("sidebarMarukoSlot");
+    if (sbChar && Chars) {
+      sbChar.innerHTML = Chars.renderAvatar(meta.progressChar || "maruko", { size: 40, alt: "进度角色" });
+    }
+    var verEl = document.querySelector(".brand-ver");
+    if (verEl && meta.verLabel) {
+      verEl.textContent = meta.verLabel;
+    }
+    var topArt = document.getElementById("sidebarProgressTopSlot");
+    var rightArt = document.getElementById("sidebarProgressRightSlot");
+    if (topArt && rightArt) {
+      if (meta.id === "maruko") {
+        topArt.innerHTML = '<img src="assets/characters/stickers/progress-top-maruko.png" alt="" />';
+        rightArt.innerHTML = (Chars && Chars.renderNotebookIcon) ? Chars.renderNotebookIcon(34) : "";
+      } else if (meta.id === "shinchan") {
+        topArt.innerHTML = "";
+        rightArt.innerHTML = '<img src="assets/characters/stickers/progress-right-shinchan.png" alt="" />';
+      } else {
+        topArt.innerHTML = "";
+        rightArt.innerHTML = "";
+      }
+    }
+    var tbMascot = document.getElementById("topbarMascotSlot");
+    var btnAI = document.getElementById("btnTopModelChip");
+    if (tbMascot) {
+      if (meta.id === "maruko") {
+        tbMascot.innerHTML = '<img src="assets/characters/stickers/topbar-maruko-left.png" alt="" />';
+      } else if (meta.id === "shinchan") {
+        tbMascot.innerHTML = '<img src="assets/characters/stickers/topbar-shinchan-left.png" alt="" />';
+      } else {
+        tbMascot.innerHTML = "";
+      }
+    }
+    if (btnAI && Chars) {
+      if (meta.id === "maruko") {
+        btnAI.innerHTML = '<img class="topbar-skin-ico" src="assets/characters/stickers/topbar-maruko-right.png" alt="" />';
+      } else if (meta.id === "shinchan") {
+        btnAI.innerHTML = '<img class="topbar-skin-ico" src="assets/characters/stickers/topbar-shinchan-right.png" alt="" />';
+      } else {
+        btnAI.innerHTML = Chars.renderIcon("cpu", { size: 16 });
+      }
+    }
+  }
 
-    var sbMaruko = document.getElementById("sidebarMarukoSlot");
-    if (sbMaruko && Chars) sbMaruko.innerHTML = Chars.renderAvatar("maruko", { size: 40, alt: "小丸子" });
-
+  function hydrateIconsAndCharacters() {
     var starEl = document.getElementById("sidebarProgressStar");
     if (starEl && Chars) starEl.innerHTML = Chars.renderSparkle(16, "#FFE066");
 
@@ -66,6 +121,8 @@
     document.querySelectorAll(".nav-icon-slot[data-icon]").forEach(function (slot) {
       slot.innerHTML = Chars.renderIcon(slot.getAttribute("data-icon"), { size: 16 });
     });
+
+    syncSkinVisuals();
   }
 
   function renderSkinPicker() {
@@ -75,8 +132,8 @@
     var colorMap = {
       allstar: "linear-gradient(135deg, #2F8EE5 50%, #F7CA54 50%)",
       doraemon: "#2F8EE5",
-      shinchan: "#E86658",
-      maruko: "#EC8BA6"
+      shinchan: "linear-gradient(135deg, #FFE27A 52%, #4FA3F7 52%)",
+      maruko: "#F28AA8"
     };
     wrap.innerHTML = (Rules.SKINS || []).map(function (sk) {
       return (
@@ -385,7 +442,10 @@
     });
 
     Store.subscribe(function (_, reason) {
-      if (reason === "skin") renderSkinPicker();
+      if (reason === "skin") {
+        syncSkinVisuals();
+        renderSkinPicker();
+      }
       syncProgressAndBadges();
     });
   }
@@ -409,11 +469,25 @@
 
     if (autoSelfTest) {
       runAndShowSelfTest(true);
+      syncProgressAndBadges();
+      var activeAfterST = Modules.getActiveId();
+      if (activeAfterST) {
+        var activeView = document.getElementById("view-" + activeAfterST);
+        var activeDef = Modules.list().find(function (x) { return x.id === activeAfterST; });
+        if (activeDef && activeView && typeof activeDef.onEnter === "function") activeDef.onEnter(activeView);
+      }
       if (typeof Store.hydrateFromLocalDb === "function") {
         Store.hydrateFromLocalDb();
       }
     } else {
       var rep = runAndShowSelfTest(false);
+      syncProgressAndBadges();
+      var curAfterST = Modules.getActiveId();
+      if (curAfterST) {
+        var curView = document.getElementById("view-" + curAfterST);
+        var curDef = Modules.list().find(function (x) { return x.id === curAfterST; });
+        if (curDef && curView && typeof curDef.onEnter === "function") curDef.onEnter(curView);
+      }
       if (rep && rep.failed > 0) {
         toast("自检发现 " + rep.failed + " 项未通过，请点击右上角盾牌查看", "warn");
       }

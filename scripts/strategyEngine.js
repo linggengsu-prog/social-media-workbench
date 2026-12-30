@@ -56,6 +56,7 @@
       var comps = c.works.map(function (w) { return Number(w.completionRate) || 0; });
       var gains = c.works.map(function (w) { return Number(w.followerGain) || 0; });
       var totalViews = c.works.reduce(function (s, w) { return s + (Number(w.views) || 0); }, 0);
+      var preEval = evaluateCreator(c.works);
       return {
         accountName: c.accountName,
         primaryPlatform: pfKeys[0] || "douyin",
@@ -67,6 +68,10 @@
         medianCompletion: Number(median(comps).toFixed(1)),
         avgFollowerGain: Math.round(mean(gains)),
         totalViews: totalViews,
+        insufficient: Boolean(preEval.insufficient),
+        verdict: preEval.insufficient ? "insufficient" : preEval.verdict,
+        verdictBadge: preEval.insufficient ? "样本<3" : (preEval.badge || "混合过渡"),
+        rank: preEval.insufficient ? "-" : (preEval.rank || "B"),
         works: c.works
       };
     }).sort(function (a, b) { return b.sampleCount - a.sampleCount || b.totalViews - a.totalViews; });
@@ -269,9 +274,46 @@
     };
   }
 
+  function buildCreatorKnowledgeCard(report, creator) {
+    if (!report || report.insufficient) return null;
+    var acct = report.accountName || (creator && creator.accountName) || "@未命名账号";
+    var badge = report.badge || "混合过渡";
+    var niche = report.niche || (creator && creator.niche) || "综合";
+    var dims = Array.isArray(report.dimensions) ? report.dimensions : [];
+    var sortedByScore = dims.slice().sort(function (a, b) { return (a.score || 0) - (b.score || 0); });
+    var lowest = sortedByScore[0];
+    var dimSummary = dims.map(function (d) { return d.label + " " + d.score + "分"; }).join(" · ");
+    var actionItems = (report.playbookChecklist || []).map(function (item) {
+      return { text: String(item || "").trim(), done: false };
+    }).filter(function (a) { return Boolean(a.text); });
+
+    return {
+      title: acct + " · " + badge + "模式打法卡",
+      category: "账号诊断 / " + badge,
+      principle:
+        "经五维白盒确定性评分（垂直倾向 " + report.verticalScore + " vs 矩阵倾向 " + report.matrixScore +
+        "，差值 " + report.diff + "，阈值 ±" + report.threshold + "），建议采用「" + badge + "」模式。" +
+        (report.summary || ""),
+      framework:
+        "样本 " + report.sampleCount + " 条（中位完播 " + (report.stats ? report.stats.medianCompletion : "-") +
+        "% · 千播涨粉 " + (report.stats ? report.stats.gainPer1k : "-") + " 人）。" +
+        (dimSummary ? "五维得分：" + dimSummary + "。" : ""),
+      pitfall: lowest
+        ? ("当前短板维度为「" + lowest.label + "」（" + lowest.score + " 分，" + lowest.rawText + "）；复用该账号模式时切忌忽视此项短板而盲目放量。")
+        : "复刻账号模式前请先补齐至少 3 条以上同平台样本并做人工复核。",
+      actionItems: actionItems,
+      tags: [badge, niche, "五维白盒诊断"].filter(Boolean),
+      sourceTitle: acct + "（M3 五维白盒诊断）",
+      sourceAuthor: acct,
+      sourceUrl: "",
+      origin: "user"
+    };
+  }
+
   global.SMW_StrategyEngine = {
     listCreators: listCreators,
     evaluateCreator: evaluateCreator,
-    extractWorkEssence: extractWorkEssence
+    extractWorkEssence: extractWorkEssence,
+    buildCreatorKnowledgeCard: buildCreatorKnowledgeCard
   };
 })(window);

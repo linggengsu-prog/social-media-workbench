@@ -9,6 +9,13 @@
 (function (global) {
   "use strict";
 
+  var WEIGHT_PRESETS = [
+    { id: "balanced", label: "默认均衡", desc: "40 / 35 / 15 / 10", weights: { completion: 40, heat: 35, growth: 15, efficiency: 10 } },
+    { id: "trend", label: "追热点爆发", desc: "20 / 60 / 10 / 10", weights: { completion: 20, heat: 60, growth: 10, efficiency: 10 } },
+    { id: "growth", label: "稳完播涨粉", desc: "50 / 15 / 25 / 10", weights: { completion: 50, heat: 15, growth: 25, efficiency: 10 } },
+    { id: "fast", label: "轻量高产", desc: "25 / 25 / 10 / 40", weights: { completion: 25, heat: 25, growth: 10, efficiency: 40 } }
+  ];
+
   function normalizeWeights(raw) {
     raw = raw || {};
     var c = Math.max(0, Number(raw.completion) || 0);
@@ -316,7 +323,64 @@
     }, 120);
   }
 
+  function exportAnglesMarkdown(ctx, angles, anchor) {
+    ctx = ctx || {};
+    var list = Array.isArray(angles) ? angles : [];
+    var title = String(ctx.topicTitle || "本周选题").trim();
+    var lines = [];
+    lines.push("# 5 角度脚本创意包：" + title);
+    lines.push("");
+    lines.push("> 本创意包由人工复核放行后导出，供拍摄提纲与排期参考；如使用脱敏示例数据，请在实拍前核对事实与案例。");
+    lines.push("");
+    lines.push("- **选题来源**：" + (ctx.label || "当前候选选题"));
+    if (anchor && anchor.audienceLabel) {
+      lines.push("- **目标受众锚点**：" + anchor.audienceLabel);
+      lines.push("- **核心痛点**：" + (anchor.painPoint || ""));
+      lines.push("- **记忆钩子风格**：" + (anchor.hookStyle || ""));
+      lines.push("- **剪辑节奏建议**：" + (anchor.rhythm || ""));
+      if (Array.isArray(anchor.seriesNames) && anchor.seriesNames.length) {
+        lines.push("- **系列栏目建议**：" + anchor.seriesNames.join(" / "));
+      }
+    }
+    lines.push("");
+    lines.push("## 五大发散切入角度脚本");
+    lines.push("");
+    list.forEach(function (ang, idx) {
+      lines.push("### " + (idx + 1) + ". " + (ang.angleName || ("角度 " + (idx + 1))));
+      lines.push("- **前 3 秒钩子**：" + (ang.hook || ""));
+      lines.push("- **节奏大纲**：" + (ang.outline || ""));
+      lines.push("- **结尾引导（CTA）**：" + (ang.cta || ""));
+      lines.push("");
+    });
+    return "\uFEFF" + lines.join("\n");
+  }
+
+  function buildAngleKnowledgeCard(ctx, angle, anchor) {
+    if (!angle || !angle.angleName) return null;
+    ctx = ctx || {};
+    var topic = String(ctx.topicTitle || "本周选题").trim();
+    var aud = (anchor && anchor.audienceLabel) || "目标受众";
+    return {
+      title: topic.slice(0, 18) + " · " + angle.angleName + "脚本卡",
+      category: "选题脚本 / " + angle.angleName,
+      principle: "前 3 秒钩子：" + String(angle.hook || "").trim(),
+      framework: "节奏大纲：" + String(angle.outline || "").trim() + (angle.cta ? "\n结尾引导（CTA）：" + String(angle.cta).trim() : ""),
+      pitfall: "面向「" + aud + "」拍摄时，开头切忌寒暄铺垫；务必对照脚本核验事实依据与素材版权。",
+      actionItems: [
+        { text: "按前 3 秒钩子录制 1 条开场测试镜头并检查画面冲击力", done: false },
+        { text: "对照节奏大纲完成主体分镜精简，删掉无关口头禅", done: false },
+        { text: "发布后在 M4 复盘看板补充本条作品归因标签", done: false }
+      ],
+      tags: [angle.angleName, aud, "M5脚本"].filter(Boolean),
+      sourceTitle: topic,
+      sourceAuthor: "M5 选题发散工作台",
+      sourceUrl: "",
+      origin: "user"
+    };
+  }
+
   global.SMW_TopicEngine = {
+    WEIGHT_PRESETS: WEIGHT_PRESETS,
     normalizeWeights: normalizeWeights,
     rankTopics: rankTopics,
     buildOfflineAngles: buildOfflineAngles,
@@ -324,6 +388,8 @@
     exportBreakdownMarkdown: exportBreakdownMarkdown,
     exportStrategyMarkdown: exportStrategyMarkdown,
     exportScheduleCsv: exportScheduleCsv,
+    exportAnglesMarkdown: exportAnglesMarkdown,
+    buildAngleKnowledgeCard: buildAngleKnowledgeCard,
     exportSnapshotJson: exportSnapshotJson,
     triggerDownload: triggerDownload
   };

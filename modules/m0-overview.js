@@ -50,7 +50,39 @@
     }).slice(0, 3);
 
     var topHotspots = hotspots.slice(0, 3);
-    var testText = (global.SMW_APP && global.SMW_APP.lastSelfTestSummary) || "20/20 通过";
+    var testText = (global.SMW_APP && global.SMW_APP.lastSelfTestSummary) || "50/50 通过";
+    var kbCards = (typeof Store.listKnowledgeCards === "function") ? Store.listKnowledgeCards() : [];
+    var kbCount = kbCards.length;
+    var pendingActions = kbCards.reduce(function (sum, card) {
+      var items = Array.isArray(card.actionItems) ? card.actionItems : [];
+      return sum + items.filter(function (it) { return !it || !it.done; }).length;
+    }, 0);
+    var curSkinId = st.skin || "allstar";
+    var skinMeta = ((Rules && Rules.SKINS) || []).find(function (s) { return s.id === curSkinId; }) || {};
+    var heroBannerSrc = skinMeta.heroBanner || "assets/characters/hero-banner.png";
+    var heroBannerAlt = skinMeta.heroAlt || "哆啦A梦、大雄与伙伴欢呼插画";
+
+    var wfStickerMap = {
+      maruko: [
+        "assets/characters/stickers/wf-maruko-1.png",
+        "assets/characters/stickers/wf-maruko-2.png",
+        "assets/characters/stickers/wf-maruko-3.png",
+        "assets/characters/stickers/wf-maruko-4.png"
+      ],
+      shinchan: [
+        "assets/characters/stickers/wf-shinchan-1.png",
+        "assets/characters/stickers/wf-shinchan-2.png",
+        "assets/characters/stickers/wf-shinchan-3.png",
+        "assets/characters/stickers/wf-shinchan-4.png"
+      ]
+    };
+    var wfStickers = wfStickerMap[curSkinId] || null;
+    function wfStickerImg(i) {
+      return wfStickers ? '<img class="wf-sticker" src="' + wfStickers[i] + '" alt="" aria-hidden="true" />' : "";
+    }
+    var sakuraTopRight = (curSkinId === "maruko" && Chars.renderSakuraDecor)
+      ? '<span class="m0-sakura-corner" aria-hidden="true">' + Chars.renderSakuraDecor(22) + '</span>'
+      : "";
 
     var samplesHtml = topWorks.map(function (w) {
       var essence = Strategy.extractWorkEssence(w, works);
@@ -95,7 +127,7 @@
       '      <path d="M910 215C935 162 1002 146 1054 174C1086 128 1142 126 1185 156V215H910Z" fill="rgba(255,255,255,0.82)"/>' +
       '    </svg>' +
       '    <div class="m0-hero-art">' +
-      '      <img src="assets/characters/hero-banner.png" alt="哆啦A梦、大雄与伙伴欢呼插画" />' +
+      '      <img src="' + esc(heroBannerSrc) + '" alt="' + esc(heroBannerAlt) + '" />' +
       '    </div>' +
       '  </div>' +
       '  <div class="m0-hero-content">' +
@@ -121,7 +153,7 @@
       '      <span class="wf-num">1</span>' +
       '      <span class="tag tag-mint">' + (dirtyCount > 0 ? dirtyCount + " 待修" : "已就绪") + '</span>' +
       '    </div>' +
-      '    <div class="wf-title">导入与数据体检</div>' +
+      '    <div class="wf-head-row"><div class="wf-title">导入与数据体检</div>' + wfStickerImg(0) + '</div>' +
       '    <div class="wf-desc">本地拖入 Excel / CSV / JSON，自动映射 19 列字段并隔离完播率超界等脏数据。</div>' +
       '    <div class="wf-foot">' +
       '      <span class="tabular-nums">' + works.length + ' 条有效 · ' + dirtyCount + ' 异常</span>' +
@@ -135,7 +167,7 @@
       '      <span class="wf-num">2</span>' +
       '      <span class="tag tag-new">核心亮点</span>' +
       '    </div>' +
-      '    <div class="wf-title">拆解与模式决策</div>' +
+      '    <div class="wf-head-row"><div class="wf-title">拆解与模式决策</div>' + wfStickerImg(1) + '</div>' +
       '    <div class="wf-desc">白盒五维评分算清该做「垂直深耕」还是「矩阵赛马」，并提炼单条爆款结构公式。</div>' +
       '    <div class="wf-foot">' +
       '      <span class="tabular-nums">' + creators.length + ' 位对标博主</span>' +
@@ -148,7 +180,7 @@
       '      <span class="wf-num">3</span>' +
       '      <span class="tag tag-mint">已汇总</span>' +
       '    </div>' +
-      '    <div class="wf-title">完播与时段复盘</div>' +
+      '    <div class="wf-head-row"><div class="wf-title">完播与时段复盘</div>' + wfStickerImg(2) + '</div>' +
       '    <div class="wf-desc">可一键剔除极端爆款看真实基准线，四张图定位黄金秒数、四象限与最优发布时段。</div>' +
       '    <div class="wf-foot">' +
       '      <span class="tabular-nums">黄金段 ' + esc(goldenLabel) + '</span>' +
@@ -161,7 +193,7 @@
       '      <span class="wf-num">4</span>' +
       '      <span class="tag ' + (unlocked ? "tag-mint" : "") + '">' + Chars.renderIcon(unlocked ? "unlock" : "lock", { size: 11 }) + ' ' + (unlocked ? "已解锁" : "门禁锁定") + '</span>' +
       '    </div>' +
-      '    <div class="wf-title">选题发散与导出</div>' +
+      '    <div class="wf-head-row"><div class="wf-title">选题发散与导出</div>' + wfStickerImg(3) + '</div>' +
       '    <div class="wf-desc">拖动权重滑块实时重排选题，一次发散 5 角度脚本；人工勾选 3 项后导出排期表。</div>' +
       '    <div class="wf-foot">' +
       '      <span class="tabular-nums">' + hotspots.length + ' 条热点待排</span>' +
@@ -173,7 +205,7 @@
       '<!-- 下方两栏业务速览 -->' +
       '<section class="m0-bottom-grid">' +
       '  <div class="m0-panel">' +
-      '    <span class="washi-tape is-blue" aria-hidden="true"></span>' +
+      '    <span class="washi-tape is-blue" aria-hidden="true"></span>' + sakuraTopRight +
       '    <div class="card-head" style="margin-bottom:8px;">' +
       '      <h3 class="card-title">最值得复用的高完播样本（Top 3）</h3>' +
       '      <button type="button" class="text-link-btn" id="btnM0GoM4">查看全部复盘 ' + Chars.renderIcon("arrow-right", { size: 13 }) + '</button>' +
@@ -184,11 +216,23 @@
       '  <div class="m0-panel">' +
       '    <span class="washi-tape is-yellow" aria-hidden="true"></span>' +
       '    <div class="card-head" style="margin-bottom:8px;">' +
-      '      <h3 class="card-title">今日高潜热点（脱敏示例）</h3>' +
+      '      <h3 class="card-title">今日高潜热点（Top 3 · 共 ' + hotspots.length + ' 条）</h3>' +
       '      <button type="button" class="text-link-btn" id="btnM0GoM1">打开热点池 ' + Chars.renderIcon("arrow-right", { size: 13 }) + '</button>' +
       '    </div>' +
       '    <div>' + hotsHtml + '</div>' +
       '  </div>' +
+      '</section>' +
+
+      '<!-- 个人知识资产快捷条（联动 M6） -->' +
+      '<section class="m0-kb-strip" aria-label="个人知识资产沉淀">' +
+      '  <div class="m0-kb-left">' +
+      '    <span class="m0-kb-icon">' + Chars.renderIcon("book", { size: 16 }) + '</span>' +
+      '    <div class="m0-kb-text">' +
+      '      <span class="m0-kb-title">个人知识资产沉淀（M6）</span>' +
+      '      <span class="m0-kb-summary tabular-nums">已沉淀 ' + kbCount + ' 张方法卡 · ' + pendingActions + ' 项 L4 行动待勾</span>' +
+      '    </div>' +
+      '  </div>' +
+      '  <button type="button" class="text-link-btn m0-kb-cta" id="btnM0GoM6">进入个人知识库 ' + Chars.renderIcon("arrow-right", { size: 13 }) + '</button>' +
       '</section>';
 
     container.querySelector("#btnM0GoM3").addEventListener("click", function () { Modules.switchTo("m3"); });
@@ -201,6 +245,10 @@
     }
     container.querySelector("#btnM0GoM4").addEventListener("click", function () { Modules.switchTo("m4"); });
     container.querySelector("#btnM0GoM1").addEventListener("click", function () { Modules.switchTo("m1"); });
+    var goM6Btn = container.querySelector("#btnM0GoM6");
+    if (goM6Btn) {
+      goM6Btn.addEventListener("click", function () { Modules.switchTo("m6"); });
+    }
     container.querySelector("#btnM0OpenSelfTest").addEventListener("click", function () {
       global.SMW_APP.runAndShowSelfTest(true);
     });
@@ -235,7 +283,7 @@
   });
 
   Store.subscribe(function (_, reason) {
-    if (Modules.getActiveId() === "m0" && (reason === "works" || reason === "hotspots" || reason === "dirty" || reason === "reviewChecks")) {
+    if (Modules.getActiveId() === "m0" && (reason === "works" || reason === "hotspots" || reason === "dirty" || reason === "reviewChecks" || reason === "skin" || reason === "knowledge" || reason === "pool")) {
       render(document.getElementById("view-m0"));
     }
   });

@@ -40,16 +40,20 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  /* -------------------- 1. M3 五维白盒评分雷达图 -------------------- */
-  function renderRadarChart(container, dimensions) {
+  /* -------------------- 1. M3 五维白盒评分雷达图（支持双博主叠图对比） -------------------- */
+  function renderRadarChart(container, dimensions, compareOpts) {
     if (!container) return;
     if (!Array.isArray(dimensions) || dimensions.length < 3) {
       container.innerHTML = '<div class="chart-empty">暂无足够维度数据</div>';
       return;
     }
 
-    var w = 440, h = 290, cx = 220, cy = 152, maxR = 88;
     var n = dimensions.length;
+    var hasCompare = Boolean(
+      compareOpts && Array.isArray(compareOpts.dimensions) && compareOpts.dimensions.length === n
+    );
+
+    var w = 440, h = hasCompare ? 314 : 290, cx = 220, cy = hasCompare ? 174 : 152, maxR = 86;
 
     function pointAt(idx, ratio) {
       var angle = (-Math.PI / 2) + (idx * 2 * Math.PI / n);
@@ -73,13 +77,45 @@
     dimensions.forEach(function (d, i) {
       var outer = pointAt(i, 1);
       axesSvg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + outer.x.toFixed(1) + '" y2="' + outer.y.toFixed(1) + '" stroke="rgba(63, 78, 99, 0.1)" stroke-width="1" stroke-dasharray="3,3"/>';
-      var lp = pointAt(i, 1.24);
+      var lp = pointAt(i, 1.25);
       var anchor = "middle";
       if (lp.x < cx - 28) anchor = "end";
       else if (lp.x > cx + 28) anchor = "start";
       labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 4).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-axis-label" font-weight="600">' + escapeHtml(d.label.replace("与泛化空间", "")) + '</text>';
-      labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 18).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-num-badge" fill="#2F8EE5">' + d.score + '分</text>';
+      if (hasCompare) {
+        var cScore = compareOpts.dimensions[i].score || 0;
+        labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 18).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-num-badge"><tspan fill="#2F8EE5">' + d.score + '</tspan><tspan fill="#8390A3"> / </tspan><tspan fill="#E86F8E">' + cScore + '</tspan></text>';
+      } else {
+        labelsSvg += '<text x="' + lp.x.toFixed(1) + '" y="' + (lp.y + 18).toFixed(1) + '" text-anchor="' + anchor + '" class="svg-num-badge" fill="#2F8EE5">' + d.score + '分</text>';
+      }
     });
+
+    var compareSvg = "";
+    var compareDotsSvg = "";
+    var legendSvg = "";
+    if (hasCompare) {
+      var pLabel = escapeHtml(String(compareOpts.primaryLabel || "当前博主").slice(0, 12));
+      var cLabel = escapeHtml(String(compareOpts.label || "对比博主").slice(0, 12));
+      legendSvg =
+        '<g class="radar-legend">' +
+        '  <circle cx="112" cy="16" r="4.5" fill="#2F8EE5"/>' +
+        '  <text x="122" y="20" font-size="11" font-weight="700" fill="#273244">' + pLabel + '</text>' +
+        '  <line x1="226" y1="16" x2="246" y2="16" stroke="#E86F8E" stroke-width="2" stroke-dasharray="4,2"/>' +
+        '  <circle cx="236" cy="16" r="3.5" fill="#FFFFFF" stroke="#E86F8E" stroke-width="2"/>' +
+        '  <text x="253" y="20" font-size="11" font-weight="700" fill="#B83D5E">' + cLabel + '</text>' +
+        '</g>';
+
+      var cPts = compareOpts.dimensions.map(function (cd, i) {
+        var cp = pointAt(i, Math.max(0.08, Math.min(1, (cd.score || 0) / 100)));
+        return cp.x.toFixed(1) + "," + cp.y.toFixed(1);
+      }).join(" ");
+      compareSvg = '<polygon class="radar-compare-poly" points="' + cPts + '" fill="rgba(232, 111, 142, 0.14)" stroke="#E86F8E" stroke-width="2" stroke-dasharray="5,3" stroke-linejoin="round"/>';
+
+      compareOpts.dimensions.forEach(function (cd, i) {
+        var cp = pointAt(i, Math.max(0.08, Math.min(1, (cd.score || 0) / 100)));
+        compareDotsSvg += '<circle class="chart-dot-compare" data-idx="' + i + '" cx="' + cp.x.toFixed(1) + '" cy="' + cp.y.toFixed(1) + '" r="3.8" fill="#FFFFFF" stroke="#E86F8E" stroke-width="2" style="cursor:pointer;"/>';
+      });
+    }
 
     var dataPts = dimensions.map(function (d, i) {
       var p = pointAt(i, Math.max(0.08, Math.min(1, (d.score || 0) / 100)));
@@ -94,18 +130,44 @@
 
     container.innerHTML =
       '<svg viewBox="0 0 ' + w + ' ' + h + '" class="smw-svg-chart" role="img" aria-label="五维白盒评分雷达图">' +
-      gridSvg + axesSvg +
+      legendSvg + gridSvg + axesSvg + compareSvg +
       '<polygon points="' + dataPts + '" fill="rgba(47, 142, 229, 0.17)" stroke="#2F8EE5" stroke-width="2.2" stroke-linejoin="round"/>' +
-      dotsSvg + labelsSvg +
+      compareDotsSvg + dotsSvg + labelsSvg +
       '</svg>';
 
     container.querySelectorAll(".chart-dot").forEach(function (dot) {
-      var d = dimensions[Number(dot.getAttribute("data-idx"))];
+      var idx = Number(dot.getAttribute("data-idx"));
+      var d = dimensions[idx];
       dot.addEventListener("mousemove", function (e) {
-        showTooltip(e, "<strong>" + escapeHtml(d.label) + "：" + d.score + " 分</strong><div style='margin-top:4px;font-size:12px;color:#5B5E71;'>" + escapeHtml(d.rawText) + "</div>");
+        var extra = "";
+        if (hasCompare) {
+          var cd = compareOpts.dimensions[idx];
+          var diff = (d.score || 0) - (cd.score || 0);
+          var diffText = (diff > 0 ? "+" : "") + diff;
+          extra = "<div style='margin-top:4px;font-size:11.5px;color:#B83D5E;'>对比 " + escapeHtml(compareOpts.label || "对比博主") + "：" + cd.score + " 分（分差 " + diffText + "）</div>";
+        }
+        showTooltip(e, "<strong>" + escapeHtml(d.label) + "：" + d.score + " 分</strong><div style='margin-top:4px;font-size:12px;color:#5B5E71;'>" + escapeHtml(d.rawText) + "</div>" + extra);
       });
       dot.addEventListener("mouseleave", hideTooltip);
     });
+
+    if (hasCompare) {
+      container.querySelectorAll(".chart-dot-compare").forEach(function (dot) {
+        var idx = Number(dot.getAttribute("data-idx"));
+        var cd = compareOpts.dimensions[idx];
+        var d = dimensions[idx];
+        var diff = (d.score || 0) - (cd.score || 0);
+        dot.addEventListener("mousemove", function (e) {
+          showTooltip(
+            e,
+            "<strong>" + escapeHtml(compareOpts.label || "对比博主") + " · " + escapeHtml(cd.label) + "：" + cd.score + " 分</strong>" +
+            "<div style='margin-top:4px;font-size:12px;color:#5B5E71;'>" + escapeHtml(cd.rawText) + "</div>" +
+            "<div style='margin-top:4px;font-size:11.5px;color:#1B6EC2;'>当前博主：" + d.score + " 分（领先 " + (diff > 0 ? "+" : "") + diff + "）</div>"
+          );
+        });
+        dot.addEventListener("mouseleave", hideTooltip);
+      });
+    }
   }
 
   /* -------------------- 2. M4 时长 vs 完播率曲线图 -------------------- */

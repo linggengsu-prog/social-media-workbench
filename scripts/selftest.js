@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-36（36 项确定性断言）。
+   当前基线：T-01 ~ T-48（48 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -327,10 +327,10 @@
           var shadow = global.getComputedStyle(probe).boxShadow || "";
           document.body.removeChild(probe);
           var noHardShadow = shadow.indexOf("4px 4px 0px") < 0 && shadow.indexOf("3px 3px 0px") < 0;
+          var brandImg = document.querySelector("#brandAvatarSlot img");
+          var avOk = Boolean(brandImg && /\/(doraemon|shinchan|maruko)\.png$/i.test(brandImg.getAttribute("src") || ""));
           var heroImg = document.querySelector(".m0-hero-art img");
-          var heroOk = Boolean(heroImg && (heroImg.getAttribute("src") || "").indexOf("hero-banner.png") >= 0);
-          var avImg = document.querySelector("#brandAvatarSlot img");
-          var avOk = Boolean(avImg && (avImg.getAttribute("src") || "").indexOf("doraemon.png") >= 0);
+          var heroOk = Boolean(heroImg && /\/hero-banner(-maruko|-shinchan)?\.png$/i.test(heroImg.getAttribute("src") || ""));
           return assert(
             noHardShadow && heroOk && avOk,
             "核心卡片采用柔雾弥散阴影（无硬黑投影），横幅与角色 PNG 路径正确挂载。",
@@ -921,6 +921,563 @@
             ok,
             "M2 含 v3.0 手账头卡、数据池状态条、默认折叠 4 分组映射条、双隐藏 file input 与无失焦局部刷新搜索框。",
             "M2 结构异常：hero=" + hasHero + ", poolBar=" + hasPoolBar + ", summary=" + hasSummary + ", filesHidden=" + filesHidden + ", search=" + hasSearch + ", keptRef=" + keptRef
+          );
+        }
+      },
+      {
+        id: "T-37",
+        name: "回归锁：M3 空样本平台筛选不死锁（保留分析台与一键切回按钮）",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevPf = Store.getState().globalPlatform;
+          var prevWorks = Store.getState().works.slice();
+          var m3El = document.getElementById("view-m3");
+          var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
+
+          Store.getState().works = prevWorks.filter(function (w) { return w.platform === "douyin"; });
+          Store.getState().globalPlatform = "weibo";
+          if (m3Def && m3El) m3Def.onEnter(m3El);
+
+          var hasAnalyzer = Boolean(m3El && m3El.querySelector("#m3VideoUrlInput"));
+          var hasPfTabs = Boolean(m3El && m3El.querySelectorAll("[data-m3-pf]").length >= 4);
+          var resetBtn = m3El ? m3El.querySelector("#btnM3ResetPlatform") : null;
+          var hasReset = Boolean(resetBtn);
+          if (resetBtn) resetBtn.click();
+          var restoredAll = Store.getState().globalPlatform === "all";
+
+          Store.getState().works = prevWorks;
+          Store.getState().globalPlatform = prevPf;
+          if (m3Def && m3El && prevId === "m3") m3Def.onEnter(m3El);
+          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
+
+          var ok = hasAnalyzer && hasPfTabs && hasReset && restoredAll;
+          return assert(
+            ok,
+            "空样本平台下仍保留分析台与平台切换条，点击「切回全部平台」立即恢复。",
+            "空状态死锁异常：analyzer=" + hasAnalyzer + ", pfTabs=" + hasPfTabs + ", reset=" + hasReset + ", restored=" + restoredAll
+          );
+        }
+      },
+      {
+        id: "T-38",
+        name: "M3 五维雷达图双博主叠图对比与分差胶囊联动校验",
+        run: function () {
+          var az = ST.evaluateCreator(S.works.filter(function (w) { return w.accountName === "@阿哲效率实验室"; }));
+          var xc = ST.evaluateCreator(S.works.filter(function (w) { return w.accountName === "@小橙好物清单"; }));
+          var box = document.createElement("div");
+          global.SMW_Charts.renderRadarChart(box, az.dimensions, {
+            primaryLabel: "@阿哲效率实验室",
+            label: "@小橙好物清单",
+            dimensions: xc.dimensions
+          });
+          var svg = box.querySelector("svg");
+          var vb = svg ? svg.getAttribute("viewBox") : "";
+          var rWidth = vb ? Number(vb.split(/\s+/)[2]) : 0;
+          var hasPoly = Boolean(box.querySelector(".radar-compare-poly"));
+          var cmpDots = box.querySelectorAll(".chart-dot-compare").length;
+
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevPf = Store.getState().globalPlatform;
+          Store.getState().globalPlatform = "all";
+          var m3El = document.getElementById("view-m3");
+          var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
+          if (m3Def && m3El) m3Def.onEnter(m3El);
+          var cmpSel = m3El ? m3El.querySelector("#m3CompareSelect") : null;
+          var deltaCount = 0;
+          if (cmpSel && cmpSel.options.length > 1) {
+            cmpSel.value = cmpSel.options[1].value;
+            cmpSel.dispatchEvent(new Event("change", { bubbles: true }));
+            deltaCount = m3El.querySelectorAll(".m3-delta-pill").length;
+            var cmpSel2 = m3El.querySelector("#m3CompareSelect");
+            if (cmpSel2) {
+              cmpSel2.value = "";
+              cmpSel2.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+          }
+          Store.getState().globalPlatform = prevPf;
+          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
+
+          var ok = rWidth >= 420 && hasPoly && cmpDots === 5 && deltaCount === 5;
+          return assert(
+            ok,
+            "雷达图双博主叠图（viewBox宽=" + rWidth + "、虚线轮廓+5个对比点）及页面 5 枚分差胶囊联动正常。",
+            "雷达叠图异常：w=" + rWidth + ", poly=" + hasPoly + ", cmpDots=" + cmpDots + ", delta=" + deltaCount
+          );
+        }
+      },
+      {
+        id: "T-39",
+        name: "M3 对标博主流派预标、3 项排序与无失焦搜索框校验",
+        run: function () {
+          var creators = ST.listCreators(S.works);
+          var allTagged = creators.length >= 4 && creators.every(function (c) {
+            return Boolean(c.verdict && c.verdictBadge);
+          });
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevPf = Store.getState().globalPlatform;
+          Store.getState().globalPlatform = "all";
+          var m3El = document.getElementById("view-m3");
+          var m3Def = global.SMW_Modules.list().find(function (m) { return m.id === "m3"; });
+          if (m3Def && m3El) m3Def.onEnter(m3El);
+
+          var sInp = m3El ? m3El.querySelector("#m3CreatorSearch") : null;
+          var sortSel = m3El ? m3El.querySelector("#m3CreatorSort") : null;
+          var keptRef = false;
+          var filteredCount = 0;
+          if (sInp) {
+            sInp.value = "小橙";
+            sInp.dispatchEvent(new Event("input", { bubbles: true }));
+            keptRef = m3El.querySelector("#m3CreatorSearch") === sInp;
+            filteredCount = m3El.querySelectorAll("#m3CreatorList .creator-item").length;
+            sInp.value = "";
+            sInp.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          var sortOk = Boolean(sortSel && sortSel.options.length === 3);
+
+          Store.getState().globalPlatform = prevPf;
+          if (prevId && prevId !== "m3") global.SMW_Modules.switchTo(prevId);
+
+          var ok = allTagged && keptRef && filteredCount === 1 && sortOk;
+          return assert(
+            ok,
+            "全部 " + creators.length + " 位博主预标流派徽标，3 种排序与无失焦搜索（过滤精确命中 1 位）校验通过。",
+            "博主选择器异常：allTagged=" + allTagged + ", keptRef=" + keptRef + ", filtered=" + filteredCount + ", sortOk=" + sortOk
+          );
+        }
+      },
+      {
+        id: "T-40",
+        name: "M3 博主诊断打法卡转存 M6 知识库（去重）与诊断书/单条 MD 导出",
+        run: function () {
+          var prevKb = Store.listKnowledgeCards();
+          var prevRaw = null;
+          try { prevRaw = localStorage.getItem("smw-knowledge-base-v1"); } catch (e) {}
+          var azWorks = S.works.filter(function (w) { return w.accountName === "@阿哲效率实验室"; });
+          var report = ST.evaluateCreator(azWorks);
+          var ess = ST.extractWorkEssence(azWorks[0], azWorks);
+          var card = ST.buildCreatorKnowledgeCard(report, { accountName: "@阿哲效率实验室" });
+          var r1 = Store.saveKnowledgeCard(card);
+          var r2 = Store.saveKnowledgeCard(card);
+          var mdStrat = TP.exportStrategyMarkdown(report);
+          var mdWork = TP.exportBreakdownMarkdown(report, ess);
+          var smallCard = ST.buildCreatorKnowledgeCard({ insufficient: true }, null);
+
+          Store.getState().knowledgeBase = prevKb;
+          try {
+            if (prevRaw === null) localStorage.removeItem("smw-knowledge-base-v1");
+            else localStorage.setItem("smw-knowledge-base-v1", prevRaw);
+          } catch (e) {}
+
+          var ok = Boolean(
+            card && card.actionItems.length === 4 &&
+            r1.saved === true && r2.duplicate === true &&
+            smallCard === null &&
+            mdStrat.indexOf("五维白盒评分") >= 0 &&
+            mdWork.indexOf("可复用结构公式") >= 0
+          );
+          return assert(
+            ok,
+            "诊断打法卡含 4 条行动清单、入库与去重正常、小样本返回 null、战略与单条 MD 内容齐全。",
+            "转存/导出异常：card=" + Boolean(card) + ", r1=" + r1.saved + ", dup=" + r2.duplicate + ", small=" + smallCard
+          );
+        }
+      },
+      {
+        id: "T-41",
+        name: "M4 极端爆款剔除精确匹配、对照差值与无命中说明校验",
+        run: function () {
+          var dy = S.works.filter(function (w) { return w.platform === "douyin"; });
+          var xhs = S.works.filter(function (w) { return w.platform === "xiaohongshu"; });
+          var dyOut = AN.computeDashboard(dy, { platform: "douyin", excludeOutliers: true });
+          var xhsOut = AN.computeDashboard(xhs, { platform: "xiaohongshu", excludeOutliers: true });
+          var smallOut = AN.computeDashboard(dy.slice(0, 2), { platform: "douyin", excludeOutliers: true });
+
+          var omDy = dyOut.outlierMeta;
+          var omXhs = xhsOut.outlierMeta;
+          var omSmall = smallOut.outlierMeta;
+
+          var sameIdInput = dy.slice(0, 5).map(function (w) { return Object.assign({}, w); });
+          sameIdInput[0].workId = "SAME-ID-01";
+          sameIdInput[0].views = 999999;
+          var otherPf = Object.assign({}, dy[1], { platform: "bilibili", workId: "SAME-ID-01", views: 5000 });
+          sameIdInput.push(otherPf);
+          var crossRes = AN.computeDashboard(sameIdInput, { platform: "all", excludeOutliers: true });
+          var biliKept = crossRes.tableRows.some(function (w) { return w.platform === "bilibili" && w.workId === "SAME-ID-01"; });
+
+          var ok = Boolean(
+            omDy && omDy.applied === true && omDy.beforeTotalViews > omDy.afterTotalViews && omDy.excludedSharePct > 0 &&
+            omXhs && omXhs.requested === true && omXhs.applied === false && omXhs.reason.indexOf("未检测到") >= 0 &&
+            omSmall && omSmall.requested === true && omSmall.applied === false && omSmall.reason.indexOf("低于最低剔除门槛") >= 0 &&
+            biliKept
+          );
+          return assert(
+            ok,
+            "命中剔除返回前后对照（占比 " + omDy.excludedSharePct + "%），未命中/小样本均给出原因，跨平台同名 ID 零误删。",
+            "剔除元信息异常：dy=" + (omDy && omDy.applied) + ", xhsReason=" + (omXhs && omXhs.reason) + ", biliKept=" + biliKept
+          );
+        }
+      },
+      {
+        id: "T-42",
+        name: "M4 四象限计数一致性与明细表象限筛选联动校验",
+        run: function () {
+          var dash = AN.computeDashboard(S.works, { platform: "all" });
+          var qc = dash.quadrantCounts;
+          var sumQ = (qc.high_high || 0) + (qc.low_high || 0) + (qc.high_low || 0) + (qc.low_low || 0);
+
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevPf = Store.getState().globalPlatform;
+          Store.getState().globalPlatform = "all";
+          var m4El = document.getElementById("view-m4");
+          var m4Def = global.SMW_Modules.list().find(function (m) { return m.id === "m4"; });
+          if (m4Def && m4El) m4Def.onEnter(m4El);
+
+          var hhBtn = m4El ? m4El.querySelector('[data-m4-quad="high_high"]') : null;
+          var hhRows = -1;
+          if (hhBtn) {
+            hhBtn.click();
+            hhRows = m4El.querySelectorAll("#m4TableBody tr[data-open-work]").length;
+            var allBtn = m4El.querySelector('[data-m4-quad="all"]');
+            if (allBtn) allBtn.click();
+          }
+
+          Store.getState().globalPlatform = prevPf;
+          if (prevId && prevId !== "m4") global.SMW_Modules.switchTo(prevId);
+
+          var ok = sumQ === dash.usedCount && hhRows === qc.high_high;
+          return assert(
+            ok,
+            "四象限计数之和精确等于样本数（" + sumQ + "=" + dash.usedCount + "），点击「核心复用」筛选渲染 " + hhRows + " 行。",
+            "象限联动异常：sumQ=" + sumQ + ", used=" + dash.usedCount + ", hhRows=" + hhRows + ", expected=" + qc.high_high
+          );
+        }
+      },
+      {
+        id: "T-43",
+        name: "M4 明细表无失焦搜索框与归因标签覆盖统计校验",
+        run: function () {
+          var attrMap = {};
+          attrMap[S.works[0].workId] = ["开头抓人", "画面吸睛"];
+          attrMap[S.works[1].workId] = ["开头抓人"];
+          var sum = AN.summarizeAttributions(S.works.slice(0, 4), attrMap);
+
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevPf = Store.getState().globalPlatform;
+          Store.getState().globalPlatform = "all";
+          var m4El = document.getElementById("view-m4");
+          var m4Def = global.SMW_Modules.list().find(function (m) { return m.id === "m4"; });
+          if (m4Def && m4El) m4Def.onEnter(m4El);
+
+          var sInp = m4El ? m4El.querySelector("#m4TableSearch") : null;
+          var keptRef = false;
+          var filteredLen = 0;
+          if (sInp) {
+            sInp.value = "小橙好物";
+            sInp.dispatchEvent(new Event("input", { bubbles: true }));
+            keptRef = m4El.querySelector("#m4TableSearch") === sInp;
+            filteredLen = m4El.querySelectorAll("#m4TableBody tr[data-open-work]").length;
+            sInp.value = "";
+            sInp.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+
+          Store.getState().globalPlatform = prevPf;
+          if (prevId && prevId !== "m4") global.SMW_Modules.switchTo(prevId);
+
+          var ok = sum.taggedCount === 2 && sum.coveragePct === 50 && sum.topTags[0].tag === "开头抓人" && keptRef && filteredLen >= 1 && filteredLen < S.works.length;
+          return assert(
+            ok,
+            "归因统计（2/4=50%，高频 #开头抓人）与无失焦局部刷新搜索（命中 " + filteredLen + " 条）校验通过。",
+            "搜索/归因异常：sum=" + JSON.stringify(sum) + ", keptRef=" + keptRef + ", filteredLen=" + filteredLen
+          );
+        }
+      },
+      {
+        id: "T-44",
+        name: "M4 复盘报告 MD 导出与周期洞察卡转存 M6 知识库（去重）校验",
+        run: function () {
+          var prevKb = Store.listKnowledgeCards();
+          var prevRaw = null;
+          try { prevRaw = localStorage.getItem("smw-knowledge-base-v1"); } catch (e) {}
+          var dy = S.works.filter(function (w) { return w.platform === "douyin"; });
+          var dash = AN.computeDashboard(dy, { platform: "douyin", excludeOutliers: true });
+          var md = AN.buildReviewReportMarkdown(dash, {}, { platformLabel: "抖音", timeLabel: "全部时间", durationLabel: "全部时长" });
+          var card = AN.buildReviewKnowledgeCard(dash, {}, { platformLabel: "抖音", timeLabel: "全部时间" });
+          var r1 = Store.saveKnowledgeCard(card);
+          var r2 = Store.saveKnowledgeCard(card);
+
+          Store.getState().knowledgeBase = prevKb;
+          try {
+            if (prevRaw === null) localStorage.removeItem("smw-knowledge-base-v1");
+            else localStorage.setItem("smw-knowledge-base-v1", prevRaw);
+          } catch (e) {}
+
+          var ok = Boolean(
+            md.indexOf("# 多平台内容复盘报告（抖音）") === 0 &&
+            md.indexOf("极端爆款剔除") >= 0 &&
+            md.indexOf("四象限分布") >= 0 &&
+            card && card.actionItems.length === 3 &&
+            r1.saved === true && r2.duplicate === true
+          );
+          return assert(
+            ok,
+            "复盘报告 MD 含剔除对照与四象限汇总；周期洞察卡（3 条行动项）入库与去重正常。",
+            "报告/转存异常：mdLen=" + md.length + ", r1=" + r1.saved + ", dup=" + r2.duplicate
+          );
+        }
+      },
+      {
+        id: "T-45",
+        name: "回归锁：M5 权重滑块局部刷新防脱手、4 枚场景预设与全 0 回退提示",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevWeights = Object.assign({}, Store.getState().m5Draft.weights);
+          var m5El = document.getElementById("view-m5");
+          var m5Def = global.SMW_Modules.list().find(function (m) { return m.id === "m5"; });
+          if (m5Def && m5El) m5Def.onEnter(m5El);
+
+          var presetCnt = m5El ? m5El.querySelectorAll("[data-weight-preset]").length : 0;
+          var slider = m5El ? m5El.querySelector('[data-weight-key="heat"]') : null;
+          var keptRef = false;
+          var fallbackShown = false;
+          if (slider) {
+            slider.value = "90";
+            slider.dispatchEvent(new Event("input", { bubbles: true }));
+            keptRef = m5El.querySelector('[data-weight-key="heat"]') === slider;
+
+            m5El.querySelectorAll("[data-weight-key]").forEach(function (s) {
+              s.value = "0";
+              s.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            var noteEl = m5El.querySelector("#m5WeightSumNote");
+            fallbackShown = Boolean(noteEl && noteEl.textContent.indexOf("安全回退默认") >= 0);
+          }
+
+          Store.getState().m5Draft.weights = prevWeights;
+          if (prevId && prevId !== "m5") global.SMW_Modules.switchTo(prevId);
+
+          var ok = presetCnt === 4 && keptRef && fallbackShown;
+          return assert(
+            ok,
+            "4 枚场景预设齐全、滑块拖动局部刷新不销毁 DOM 节点、全 0 权重明确提示安全回退。",
+            "滑块/预设异常：presets=" + presetCnt + ", keptRef=" + keptRef + ", fallback=" + fallbackShown
+          );
+        }
+      },
+      {
+        id: "T-46",
+        name: "回归锁：M5 切页保留手工编辑草稿与切换新选题自动刷新",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevDraft = {
+            sourceType: Store.getState().m5Draft.sourceType,
+            selectedHotspotId: Store.getState().m5Draft.selectedHotspotId,
+            selectedWorkId: Store.getState().m5Draft.selectedWorkId,
+            angles: JSON.parse(JSON.stringify(Store.getState().m5Draft.angles || [])),
+            anglesContextKey: Store.getState().m5Draft.anglesContextKey
+          };
+
+          var m5El = document.getElementById("view-m5");
+          var m5Def = global.SMW_Modules.list().find(function (m) { return m.id === "m5"; });
+          if (m5Def && m5El) m5Def.onEnter(m5El);
+
+          var hookTa = m5El ? m5El.querySelector('[data-ang-idx="0"][data-ang-field="hook"]') : null;
+          var ctaInp = m5El ? m5El.querySelector('[data-ang-idx="0"][data-ang-field="cta"]') : null;
+          var editedHook = "T46_自定义钩子_不该丢失";
+          var editedCta = "T46_自定义CTA_不该丢失";
+          if (hookTa && ctaInp) {
+            hookTa.value = editedHook;
+            hookTa.dispatchEvent(new Event("input", { bubbles: true }));
+            ctaInp.value = editedCta;
+            ctaInp.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+
+          if (m5Def && m5El) m5Def.onEnter(m5El);
+          var hookAfter = m5El && m5El.querySelector('[data-ang-idx="0"][data-ang-field="hook"]');
+          var ctaAfter = m5El && m5El.querySelector('[data-ang-idx="0"][data-ang-field="cta"]');
+          var keptEdit = Boolean(hookAfter && hookAfter.value === editedHook && ctaAfter && ctaAfter.value === editedCta);
+
+          Store.sendWorkToM5(S.works[0].workId);
+          if (m5Def && m5El) m5Def.onEnter(m5El);
+          var hookNew = m5El && m5El.querySelector('[data-ang-idx="0"][data-ang-field="hook"]');
+          var refreshed = Boolean(hookNew && hookNew.value !== editedHook);
+
+          Store.getState().m5Draft.sourceType = prevDraft.sourceType;
+          Store.getState().m5Draft.selectedHotspotId = prevDraft.selectedHotspotId;
+          Store.getState().m5Draft.selectedWorkId = prevDraft.selectedWorkId;
+          Store.getState().m5Draft.angles = prevDraft.angles;
+          Store.getState().m5Draft.anglesContextKey = prevDraft.anglesContextKey;
+          if (prevId && prevId !== "m5") global.SMW_Modules.switchTo(prevId);
+
+          var ok = keptEdit && refreshed;
+          return assert(
+            ok,
+            "切页返回完整保留手工编辑的钩子与 CTA，送入新选题时自动刷新 5 角度草稿。",
+            "草稿保留异常：keptEdit=" + keptEdit + ", refreshed=" + refreshed
+          );
+        }
+      },
+      {
+        id: "T-47",
+        name: "M5 5 角度脚本创意包 MD 导出（BOM）与单卡转存 M6 知识库（去重）",
+        run: function () {
+          var prevKb = Store.listKnowledgeCards();
+          var prevRaw = null;
+          try { prevRaw = localStorage.getItem("smw-knowledge-base-v1"); } catch (e) {}
+          var ctx = { type: "hotspot", label: "热点灵感：T47", topicTitle: "T47 测试选题" };
+          var angles = TP.buildOfflineAngles({ topicTitle: ctx.topicTitle, audienceLabel: "职场提效" });
+          var anchor = TP.buildAudienceAnchor("职场提效", S.works);
+          var md = TP.exportAnglesMarkdown(ctx, angles, anchor);
+          var hasBom = md.charCodeAt(0) === 0xFEFF && md.indexOf("五大发散切入角度脚本") >= 0 && md.indexOf("结尾引导（CTA）") >= 0;
+
+          var card = TP.buildAngleKnowledgeCard(ctx, angles[0], anchor);
+          var r1 = Store.saveKnowledgeCard(card);
+          var r2 = Store.saveKnowledgeCard(card);
+
+          Store.getState().knowledgeBase = prevKb;
+          try {
+            if (prevRaw === null) localStorage.removeItem("smw-knowledge-base-v1");
+            else localStorage.setItem("smw-knowledge-base-v1", prevRaw);
+          } catch (e) {}
+
+          var ok = Boolean(hasBom && card && card.actionItems.length === 3 && r1.saved === true && r2.duplicate === true);
+          return assert(
+            ok,
+            "5 角度脚本创意包带 UTF-8 BOM 且结构完整；单卡转存 M6（3 条拍摄动作）与去重正常。",
+            "脚本包/转存异常：hasBom=" + hasBom + ", r1=" + r1.saved + ", dup=" + r2.duplicate
+          );
+        }
+      },
+      {
+        id: "T-48",
+        name: "M5 三勾人工复核门禁锁定 5 类导出按钮与无旧 Emoji 校验",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var prevChecks = Object.assign({}, Store.getState().m5Draft.reviewChecks);
+          var m5El = document.getElementById("view-m5");
+          var m5Def = global.SMW_Modules.list().find(function (m) { return m.id === "m5"; });
+
+          Store.setReviewCheck("factCheck", true);
+          Store.setReviewCheck("safetyCheck", true);
+          Store.setReviewCheck("humanRefCheck", false);
+          if (m5Def && m5El) m5Def.onEnter(m5El);
+          var btnsMid = m5El ? Array.prototype.slice.call(m5El.querySelectorAll(".export-grid button")) : [];
+          var allLockedMid = btnsMid.length === 5 && btnsMid.every(function (b) { return b.disabled === true; });
+          var noEmoji = Boolean(m5El && m5El.innerHTML.indexOf("🌸") < 0);
+
+          Store.setReviewCheck("humanRefCheck", true);
+          if (m5Def && m5El) m5Def.onEnter(m5El);
+          var btnsOpen = m5El ? Array.prototype.slice.call(m5El.querySelectorAll(".export-grid button")) : [];
+          var allUnlocked = btnsOpen.length === 5 && btnsOpen.every(function (b) { return b.disabled === false; });
+
+          ["factCheck", "safetyCheck", "humanRefCheck"].forEach(function (k) {
+            Store.setReviewCheck(k, Boolean(prevChecks[k]));
+          });
+          if (prevId && prevId !== "m5") global.SMW_Modules.switchTo(prevId);
+
+          var ok = allLockedMid && allUnlocked && noEmoji;
+          return assert(
+            ok,
+            "勾 2/3 时全部 5 类导出按钮保持禁用锁定，勾满 3/3 精确解锁且已彻底清除旧 Emoji。",
+            "门禁校验异常：lockedMid=" + allLockedMid + ", unlocked=" + allUnlocked + ", noEmoji=" + noEmoji
+          );
+        }
+      },
+      {
+        id: "T-49",
+        name: "回归锁：4 套皮肤深度视觉联动与高清贴纸/微章挂载校验",
+        run: function () {
+          var prevSkin = Store.getState().skin;
+          var prevSkinRaw = null;
+          try { prevSkinRaw = localStorage.getItem("smw-skin"); } catch (e) {}
+          var prevMod = global.SMW_Modules.getActiveId();
+          var m0El = document.getElementById("view-m0");
+          var m0Def = global.SMW_Modules.list().find(function (m) { return m.id === "m0"; });
+
+          var details = [];
+          var allOk = true;
+          var skinExpect = [
+            { id: "allstar", ver: "v3.0 卡通动漫版", heroRe: /hero-banner\.png$/i, hd: false },
+            { id: "doraemon", ver: "v3.0 哆啦A梦版", heroRe: /hero-banner\.png$/i, hd: false },
+            { id: "shinchan", ver: "v3.0 蜡笔小新版", heroRe: /hero-banner-shinchan\.png$/i, hd: true, rightIsImg: true },
+            { id: "maruko", ver: "v3.0 樱桃小丸子版", heroRe: /hero-banner-maruko\.png$/i, hd: true, rightIsImg: false }
+          ];
+
+          skinExpect.forEach(function (exp) {
+            Store.setSkin(exp.id);
+            if (m0Def && m0El) m0Def.onEnter(m0El);
+            var attrOk = document.documentElement.getAttribute("data-skin") === exp.id;
+            var verEl = document.querySelector(".brand-ver");
+            var verOk = Boolean(verEl && verEl.textContent.trim() === exp.ver);
+            var heroImg = m0El ? m0El.querySelector(".m0-hero-art img") : null;
+            var heroOk = Boolean(heroImg && exp.heroRe.test(heroImg.getAttribute("src") || ""));
+            var extraOk = true;
+            if (exp.hd) {
+              var tbLeft = document.querySelector("#topbarMascotSlot img");
+              var tbRight = document.querySelector("#btnTopModelChip .topbar-skin-ico");
+              var stickers = m0El ? m0El.querySelectorAll(".m0-wf-card .wf-sticker").length : 0;
+              var pwRight = document.getElementById("sidebarProgressRightSlot");
+              var pwRightOk = exp.rightIsImg
+                ? Boolean(pwRight && pwRight.querySelector("img"))
+                : Boolean(pwRight && pwRight.querySelector("svg"));
+              extraOk = Boolean(tbLeft && tbRight && stickers === 4 && pwRightOk);
+            }
+            if (!(attrOk && verOk && heroOk && extraOk)) {
+              allOk = false;
+              details.push(exp.id + "(attr=" + attrOk + ",ver=" + verOk + ",hero=" + heroOk + ",hd=" + extraOk + ")");
+            }
+          });
+
+          Store.setSkin(prevSkin);
+          try {
+            if (prevSkinRaw === null) localStorage.removeItem("smw-skin");
+            else localStorage.setItem("smw-skin", prevSkinRaw);
+          } catch (e) {}
+          if (prevMod && prevMod !== "m0") global.SMW_Modules.switchTo(prevMod);
+          else if (m0Def && m0El) m0Def.onEnter(m0El);
+
+          return assert(
+            allOk,
+            "4 套皮肤（allstar/doraemon/shinchan/maruko）版本标题、Hero 横幅、顶栏微章、进度插画与 4 枚高清贴纸全部联动正确。",
+            "皮肤联动异常：" + details.join("；")
+          );
+        }
+      },
+      {
+        id: "T-50",
+        name: "全站 7 模块渲染健康度与 M0↔M6 知识资产条联动校验",
+        run: function () {
+          var prevMod = global.SMW_Modules.getActiveId();
+          var defs = global.SMW_Modules.list();
+          var expectedIds = ["m0", "m1", "m2", "m3", "m4", "m5", "m6"];
+          var emptyIds = [];
+
+          expectedIds.forEach(function (id) {
+            var def = defs.find(function (m) { return m.id === id; });
+            var el = document.getElementById("view-" + id);
+            if (!def || !el || typeof def.onEnter !== "function") {
+              emptyIds.push(id + "(缺失)");
+              return;
+            }
+            def.onEnter(el);
+            if (el.innerHTML.trim().length < 40) emptyIds.push(id + "(空内容)");
+          });
+
+          var m0El = document.getElementById("view-m0");
+          var m0Def = defs.find(function (m) { return m.id === "m0"; });
+          if (m0Def && m0El) m0Def.onEnter(m0El);
+          var kbStrip = m0El ? m0El.querySelector(".m0-kb-strip") : null;
+          var goM6 = m0El ? m0El.querySelector("#btnM0GoM6") : null;
+          var kbCount = Store.listKnowledgeCards().length;
+          var stripText = kbStrip ? kbStrip.textContent : "";
+          var countMatch = stripText.indexOf("已沉淀 " + kbCount + " 张方法卡") >= 0;
+
+          if (prevMod && prevMod !== "m0") global.SMW_Modules.switchTo(prevMod);
+
+          var ok = emptyIds.length === 0 && Boolean(kbStrip && goM6 && countMatch);
+          return assert(
+            ok,
+            "M0~M6 全部 7 个模块渲染非空正常；M0 知识资产条与 M6 实际卡片数（" + kbCount + " 张）实时一致。",
+            "全站健康检查异常：empty=" + emptyIds.join(",") + ", strip=" + Boolean(kbStrip) + ", countMatch=" + countMatch
           );
         }
       }
