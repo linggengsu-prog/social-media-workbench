@@ -71,7 +71,10 @@
     var s = String(val).trim().replace(/,/g, "").replace(/\s+/g, "");
     if (!s) return 0;
     var mult = 1;
-    if (/[wW万]$/.test(s)) {
+    if (/亿$/.test(s)) {
+      mult = 100000000;
+      s = s.slice(0, -1);
+    } else if (/[wW万]$/.test(s)) {
       mult = 10000;
       s = s.slice(0, -1);
     } else if (/[kK千]$/.test(s)) {
@@ -105,20 +108,74 @@
       if (parts.length === 2) return parts[0] * 60 + parts[1];
       return parts[0] * 3600 + parts[1] * 60 + parts[2];
     }
+    var cnMatch = s.match(/^(?:(\d+(?:\.\d+)?)\s*(?:小时|时|h|H))?\s*(?:(\d+(?:\.\d+)?)\s*(?:分钟|分|m|M))?\s*(?:(\d+(?:\.\d+)?)\s*(?:秒钟|秒|s|S)?)?$/);
+    if (cnMatch && (/[小时分秒hHmMsS]/.test(s)) && (cnMatch[1] || cnMatch[2] || cnMatch[3])) {
+      var hrs = cnMatch[1] ? parseFloat(cnMatch[1]) : 0;
+      var mins = cnMatch[2] ? parseFloat(cnMatch[2]) : 0;
+      var secs = cnMatch[3] ? parseFloat(cnMatch[3]) : 0;
+      var total = hrs * 3600 + mins * 60 + secs;
+      if (isFinite(total)) return Math.round(total);
+    }
     var n = parseFloat(s.replace(/[秒sS]/g, ""));
     return isFinite(n) ? Math.round(n) : 0;
   }
 
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatParts(y, m, d, hh, mm) {
+    var yi = Number(y);
+    var mi = Number(m);
+    var di = Number(d);
+    var hi = hh !== undefined && hh !== "" ? Number(hh) : 12;
+    var min = mm !== undefined && mm !== "" ? Number(mm) : 0;
+    if (!isFinite(yi) || !isFinite(mi) || !isFinite(di)) return "";
+    if (mi < 1 || mi > 12 || di < 1 || di > 31) return "";
+    if (!isFinite(hi) || hi < 0 || hi > 23) hi = 12;
+    if (!isFinite(min) || min < 0 || min > 59) min = 0;
+    var check = new Date(Date.UTC(yi, mi - 1, di));
+    if (check.getUTCFullYear() !== yi || check.getUTCMonth() !== mi - 1 || check.getUTCDate() !== di) {
+      return "";
+    }
+    return yi + "-" + pad2(mi) + "-" + pad2(di) + " " + pad2(hi) + ":" + pad2(min);
+  }
+
+  function formatTimestampMs(ms) {
+    var dt = new Date(ms);
+    if (isNaN(dt.getTime())) return "";
+    return formatParts(
+      dt.getFullYear(),
+      dt.getMonth() + 1,
+      dt.getDate(),
+      dt.getHours(),
+      dt.getMinutes()
+    );
+  }
+
   function normalizeDate(val) {
     if (val === null || val === undefined || val === "") return "";
-    // Excel 序列号日期转换
-    if (typeof val === "number" && val > 20000 && val < 80000) {
-      var epoch = new Date(Date.UTC(1899, 11, 30));
-      var dt = new Date(epoch.getTime() + val * 86400000);
-      return dt.toISOString().slice(0, 16).replace("T", " ");
+    // 数字：Unix 时间戳（10/13 位）或 Excel 序列号日期
+    if (typeof val === "number" && isFinite(val)) {
+      if (val >= 1e12 && val <= 4e12) return formatTimestampMs(val);
+      if (val >= 1e9 && val < 4e9) return formatTimestampMs(val * 1000);
+      if (val > 20000 && val < 80000) {
+        var epoch = new Date(Date.UTC(1899, 11, 30));
+        var dt = new Date(epoch.getTime() + val * 86400000);
+        return dt.toISOString().slice(0, 16).replace("T", " ");
+      }
+      return "";
     }
-    var s = String(val).trim().replace(/\//g, "-");
+    var s = String(val).trim();
     if (!s) return "";
+
+    // 纯数字字符串：10/13 位时间戳或 Excel 序列号
+    if (/^\d{13}$/.test(s)) {
+      return formatTimestampMs(parseFloat(s));
+    }
+    if (/^\d{10}$/.test(s)) {
+      return formatTimestampMs(parseFloat(s) * 1000);
+    }
     if (/^\d{5}(\.\d+)?$/.test(s)) {
       var serial = parseFloat(s);
       if (serial > 20000 && serial < 80000) {
@@ -126,13 +183,25 @@
         return new Date(ep.getTime() + serial * 86400000).toISOString().slice(0, 16).replace("T", " ");
       }
     }
-    var parsed = new Date(s.replace(" ", "T"));
-    if (isNaN(parsed.getTime())) {
-      var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-      if (!m) return "";
-      return m[1] + "-" + String(m[2]).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0") + " 12:00";
+
+    // 中文日期：2026年1月5日 9:5 / 2026年12月28日
+    var cn = s.match(/^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s+(\d{1,2})(?::|时|点)(\d{1,2})?)?/);
+    if (cn) {
+      return formatParts(cn[1], cn[2], cn[3], cn[4], cn[5]);
     }
-    return s.length <= 10 ? s + " 12:00" : s.slice(0, 16);
+
+    // 常规分隔：2026-1-5 / 2026/12/8 19:30 / 2026.1.5 9:05 / ISO
+    var sep = s.replace(/[\/\.]/g, "-").replace("T", " ");
+    var dm = sep.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2}))?/);
+    if (dm) {
+      return formatParts(dm[1], dm[2], dm[3], dm[4], dm[5]);
+    }
+
+    var parsed = new Date(s);
+    if (!isNaN(parsed.getTime())) {
+      return formatTimestampMs(parsed.getTime());
+    }
+    return "";
   }
 
   function normalizeTags(val) {
@@ -181,14 +250,22 @@
   }
 
   /* -------------------- 标准化、去重与异常隔离 -------------------- */
-  function normalizeAndValidate(rawRows, mapping, existingWorks) {
-    var seenKeys = {};
+  function normalizeAndValidate(rawRows, mapping, existingWorks, options) {
+    options = options || {};
+    var duplicateMode = options.duplicateMode === "upsert" ? "upsert" : "skip";
+
+    var seenById = {};
+    var seenByContent = {};
     (existingWorks || []).forEach(function (w) {
-      seenKeys[w.platform + "|" + w.workId] = true;
-      seenKeys[w.platform + "|" + w.accountName + "|" + w.title + "|" + String(w.publishedAt || "").slice(0, 10)] = true;
+      if (!w) return;
+      var idKey = w.platform + "|" + w.workId;
+      seenById[idKey] = w;
+      var contentKey = w.platform + "|" + w.accountName + "|" + w.title + "|" + String(w.publishedAt || "").slice(0, 10);
+      seenByContent[contentKey] = w;
     });
 
     var validRows = [];
+    var updatedRows = [];
     var duplicateRows = [];
     var dirtyRows = [];
 
@@ -242,7 +319,26 @@
 
       var idKey = normalized.platform + "|" + normalized.workId;
       var contentKey = normalized.platform + "|" + normalized.accountName + "|" + normalized.title + "|" + String(normalized.publishedAt || "").slice(0, 10);
-      if (seenKeys[idKey] || seenKeys[contentKey]) {
+      var matched = seenById[idKey] || seenByContent[contentKey];
+      if (matched) {
+        if (duplicateMode === "upsert") {
+          var merged = Object.assign({}, matched, normalized);
+          if ((!normalized.tags || !normalized.tags.length) && Array.isArray(matched.tags) && matched.tags.length) {
+            merged.tags = matched.tags.slice();
+          }
+          if ((!normalized.niche || normalized.niche === "综合") && matched.niche && matched.niche !== "综合") {
+            merged.niche = matched.niche;
+          }
+          merged.workId = matched.workId;
+          merged.platform = matched.platform;
+          var replaceKey = matched.platform + "|" + matched.workId;
+          merged._replaceKey = replaceKey;
+          seenById[replaceKey] = merged;
+          seenById[idKey] = merged;
+          seenByContent[contentKey] = merged;
+          updatedRows.push(merged);
+          return;
+        }
         duplicateRows.push({
           rowIndex: idx + 1,
           workId: normalized.workId,
@@ -252,22 +348,44 @@
         return;
       }
 
-      seenKeys[idKey] = true;
-      seenKeys[contentKey] = true;
+      seenById[idKey] = normalized;
+      seenByContent[contentKey] = normalized;
       validRows.push(normalized);
     });
 
     return {
       validRows: validRows,
+      updatedRows: updatedRows,
       duplicateRows: duplicateRows,
       dirtyRows: dirtyRows,
       summary: {
         totalRows: (rawRows || []).length,
         validCount: validRows.length,
+        updatedCount: updatedRows.length,
         duplicateCount: duplicateRows.length,
         dirtyCount: dirtyRows.length
       }
     };
+  }
+
+  /* -------------------- CSV 编码自动识别（UTF-8 → GB18030 回退） -------------------- */
+  function decodeCsvBuffer(arrayBuffer) {
+    if (!arrayBuffer) return "";
+    var bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
+    if (typeof TextDecoder === "function") {
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch (eUtf8) {
+        try {
+          return new TextDecoder("gb18030").decode(bytes);
+        } catch (eGb) {
+          return new TextDecoder("utf-8").decode(bytes);
+        }
+      }
+    }
+    var fallback = "";
+    for (var i = 0; i < bytes.length; i++) fallback += String.fromCharCode(bytes[i]);
+    return fallback;
   }
 
   /* -------------------- 统一本地文件解析入口 -------------------- */
@@ -279,14 +397,26 @@
     if (ext === ".json") {
       var jsonText = await file.text();
       var parsed = JSON.parse(jsonText.replace(/^\uFEFF/, ""));
-      var arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.works) ? parsed.works : (Array.isArray(parsed.data) ? parsed.data : []));
-      if (!arr.length) throw new Error("JSON 文件中未找到作品数组（请检查是否为数组或含 works 字段）。");
+      var arr = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed && parsed.works) ? parsed.works
+          : (Array.isArray(parsed && parsed.data) ? parsed.data
+            : (Array.isArray(parsed && parsed.records) ? parsed.records
+              : (Array.isArray(parsed && parsed.items) ? parsed.items
+                : (parsed && parsed.pool && Array.isArray(parsed.pool.works) ? parsed.pool.works : [])))));
+      if (!arr.length) throw new Error("JSON 文件中未找到作品数组（兼容数组或 works / data / records / items 字段）。");
       var headers = Object.keys(arr[0] || {});
       return { headers: headers, rows: arr, fileName: name, engine: "native-json" };
     }
 
     if (ext === ".csv") {
-      var csvText = await file.text();
+      var csvText = "";
+      if (typeof file.arrayBuffer === "function") {
+        var csvBuf = await file.arrayBuffer();
+        csvText = decodeCsvBuffer(csvBuf);
+      } else {
+        csvText = await file.text();
+      }
       var resCsv = global.SMW_MiniXlsx.parseCsv(csvText);
       return { headers: resCsv.headers, rows: resCsv.rows, fileName: name, engine: "native-csv" };
     }
@@ -307,6 +437,27 @@
     }
 
     throw new Error("不支持的文件格式：" + ext + "。请上传 .xlsx / .csv / .json 文件。");
+  }
+
+  function csvCell(val) {
+    var s = Array.isArray(val) ? val.join(" ") : String(val === undefined || val === null ? "" : val);
+    if (/[",\r\n]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  /* -------------------- 导出异常隔离行 CSV（带 UTF-8 BOM） -------------------- */
+  function exportDirtyRowsCsv(dirtyRows) {
+    var core = rules().CORE_FIELDS || [];
+    var header = core.map(function (f) { return f.label; }).concat(["隔离原因"]).map(csvCell).join(",");
+    var lines = (dirtyRows || []).map(function (r) {
+      var n = (r && r.normalized) || {};
+      var cols = core.map(function (f) { return csvCell(n[f.key]); });
+      cols.push(csvCell((r && r.reasons ? r.reasons.join("；") : "")));
+      return cols.join(",");
+    });
+    return "\uFEFF" + header + "\r\n" + lines.join("\r\n") + (lines.length ? "\r\n" : "");
   }
 
   /* -------------------- 标准模板导出（带 UTF-8 BOM） -------------------- */
@@ -351,7 +502,13 @@
     autoMapHeaders: autoMapHeaders,
     normalizeAndValidate: normalizeAndValidate,
     validateWork: validateWork,
+    parseNumber: parseNumber,
+    parsePercent: parsePercent,
+    parseDuration: parseDuration,
+    normalizeDate: normalizeDate,
+    decodeCsvBuffer: decodeCsvBuffer,
     parseFile: parseFile,
+    exportDirtyRowsCsv: exportDirtyRowsCsv,
     buildTemplateCsv: buildTemplateCsv,
     buildTemplateJson: buildTemplateJson
   };

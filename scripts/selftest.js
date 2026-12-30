@@ -1,7 +1,7 @@
 /* ==========================================================================
    自动化回归自检清单（scripts/selftest.js）
    工程铁律：从第 1 个模块起维护回归断言；每修复一个真 Bug，必补一条新断言。
-   当前基线：T-01 ~ T-32（32 项确定性断言）。
+   当前基线：T-01 ~ T-36（36 项确定性断言）。
    ========================================================================== */
 
 (function (global) {
@@ -765,23 +765,193 @@
             "M6 集成异常：nav=" + Boolean(navBtn) + ", fileHidden=" + fileHidden + ", impDup=" + impDup.added + "/" + impDup.duplicated + ", impNew=" + impNew.added
           );
         }
+      },
+      {
+        id: "T-33",
+        name: "M2 日期补零/中文日期/时间戳/中文时长/亿单位与 CSV 双编码解码校验",
+        run: function () {
+          var d1 = I.normalizeDate("2026-1-5");
+          var d2 = I.normalizeDate("2026年12月8日 9:5");
+          var d3 = I.normalizeDate("2026.2.9");
+          var d4 = I.normalizeDate(1735689600); // 10 位 Unix 秒时间戳
+          var dur1 = I.parseDuration("1分30秒");
+          var dur2 = I.parseDuration("1小时2分3秒");
+          var num1 = I.parseNumber("1.2亿");
+          var utf8Bytes = new TextEncoder().encode("平台,标题\n抖音,编码测试");
+          var csvDecoded = I.decodeCsvBuffer(utf8Bytes);
+          // 构造 GB18030 的 "抖音" 二进制字节（B6 B6 D2 F4）
+          var gbBytes = new Uint8Array([0xB6, 0xB6, 0xD2, 0xF4]);
+          var gbDecoded = I.decodeCsvBuffer(gbBytes);
+          var d1Valid = I.validateWork({ title: "测试", publishedAt: d1, completionRate: 30, retention3s: 60, views: 100, durationSec: dur1 }).length === 0;
+          var ok = d1 === "2026-01-05 12:00" &&
+            d2 === "2026-12-08 09:05" &&
+            d3 === "2026-02-09 12:00" &&
+            /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(d4) &&
+            dur1 === 90 && dur2 === 3723 && num1 === 120000000 &&
+            csvDecoded.indexOf("编码测试") >= 0 &&
+            gbDecoded === "抖音" && d1Valid;
+          return assert(
+            ok,
+            "日期补零（" + d1 + "）、中文日期（" + d2 + "）、时间戳、中文时长（" + dur1 + "s/" + dur2 + "s）、亿单位与 UTF-8/GB18030 回退解码全部通过。",
+            "解析修复异常：d1=" + d1 + ", d2=" + d2 + ", d3=" + d3 + ", d4=" + d4 + ", dur=" + dur1 + "/" + dur2 + ", num=" + num1 + ", gb=" + gbDecoded
+          );
+        }
+      },
+      {
+        id: "T-34",
+        name: "M2 Upsert 指标刷新、6 类脏数据隔离修正与异常 CSV（BOM）导出",
+        run: function () {
+          var base = [Object.assign({}, S.works[0])];
+          var refreshInput = [
+            Object.assign({}, base[0], { views: base[0].views + 55555, completionRate: 48.8 })
+          ];
+          var upRes = I.normalizeAndValidate(refreshInput, {}, base, { duplicateMode: "upsert" });
+          var dirtyInput = [
+            { platform: "douyin", workId: "D-TITLE", title: "", publishedAt: "2026-12-28 19:00", views: 1000, completionRate: 30, retention3s: 60, durationSec: 30 },
+            { platform: "douyin", workId: "D-RET", title: "留存超界", publishedAt: "2026-12-28 19:00", views: 1000, completionRate: 30, retention3s: 125, durationSec: 30 },
+            { platform: "douyin", workId: "D-DUR", title: "时长异常", publishedAt: "2026-12-28 19:00", views: 1000, completionRate: 30, retention3s: 60, durationSec: 9999 }
+          ];
+          var dRes = I.normalizeAndValidate(dirtyInput, {}, [], { duplicateMode: "skip" });
+          var csv = I.exportDirtyRowsCsv(dRes.dirtyRows);
+          var hasBom = csv.charCodeAt(0) === 0xFEFF && csv.indexOf("隔离原因") >= 0;
+
+          // 校验 fixDirtyRow 可修正标题/留存/时长并入库（内存态，不触发写盘）
+          var prevWorks = Store.getState().works.slice();
+          var prevDirty = Store.getState().dirtyRows.slice();
+          var prevStats = Object.assign({}, Store.getState().importStats);
+          var prevPoolMode = Store.getState().poolMeta.mode;
+          Store.getState().dirtyRows = dRes.dirtyRows.slice();
+          var fixTitle = Store.fixDirtyRow(dRes.dirtyRows[0]._rowId, { title: "补齐标题后正常" });
+          var fixRet = Store.fixDirtyRow(dRes.dirtyRows[1]._rowId, { retention3s: 66.5 });
+          var fixDur = Store.fixDirtyRow(dRes.dirtyRows[2]._rowId, { durationSec: 45 });
+          Store.getState().works = prevWorks;
+          Store.getState().dirtyRows = prevDirty;
+          Store.getState().importStats = prevStats;
+          Store.getState().poolMeta.mode = prevPoolMode;
+
+          var ok = upRes.validRows.length === 0 &&
+            upRes.updatedRows.length === 1 &&
+            upRes.updatedRows[0].views === base[0].views + 55555 &&
+            dRes.dirtyRows.length === 3 &&
+            fixTitle.ok && fixRet.ok && fixDur.ok && hasBom;
+          return assert(
+            ok,
+            "同作品 Upsert 刷新指标（+55555 播放不重复）、标题/留存/时长 3 类补充脏数据检出修正及异常 CSV BOM 导出全部通过。",
+            "Upsert/隔离异常：up=" + upRes.updatedRows.length + ", dirty=" + dRes.dirtyRows.length + ", fixes=" + [fixTitle.ok, fixRet.ok, fixDur.ok].join("/") + ", bom=" + hasBom
+          );
+        }
+      },
+      {
+        id: "T-35",
+        name: "IndexedDB 本地数据池契约、整库 JSON 备份合并恢复与重置保护",
+        run: function () {
+          var ldb = global.SMW_LocalDB;
+          var prevWorks = Store.getState().works.slice();
+          var prevDirty = Store.getState().dirtyRows.slice();
+          var prevBatches = Store.getState().importBatches.slice();
+          var prevStats = Object.assign({}, Store.getState().importStats);
+          var prevLabel = Store.getState().dataSourceLabel;
+          var prevSnap = Store.getState().snapshotTime;
+          var prevMeta = Object.assign({}, Store.getState().poolMeta);
+          var prevAttrs = Object.assign({}, Store.getState().attributions);
+          var prevKb = Store.listKnowledgeCards();
+
+          var contractOk = Boolean(
+            ldb && ldb.DB_NAME === "smw_local_pool_v1" &&
+            typeof ldb.isSupported === "function" &&
+            typeof ldb.loadPool === "function" &&
+            typeof ldb.savePool === "function" &&
+            typeof ldb.clearPool === "function" &&
+            typeof ldb.getStatus === "function"
+          );
+          var backup = Store.exportDataPoolJson();
+          var impNewWork = Object.assign({}, S.works[0], { workId: "DY-BACKUP-T35", title: "T35 备份合并作品", views: 88888 });
+          var impPayload = Object.assign({}, backup, { works: [backup.works[0], impNewWork] });
+          var resMerge = Store.importDataPoolJson("\uFEFF" + JSON.stringify(impPayload), { replace: false });
+          var hasNew = Store.getState().works.some(function (w) { return w.workId === "DY-BACKUP-T35"; });
+
+          // 还原状态
+          Store.getState().works = prevWorks;
+          Store.getState().dirtyRows = prevDirty;
+          Store.getState().importBatches = prevBatches;
+          Store.getState().importStats = prevStats;
+          Store.getState().dataSourceLabel = prevLabel;
+          Store.getState().snapshotTime = prevSnap;
+          Store.getState().poolMeta = prevMeta;
+          Store.getState().attributions = prevAttrs;
+          Store.getState().knowledgeBase = prevKb;
+
+          var ok = contractOk && backup.schemaVersion === "2.0" && resMerge.ok && resMerge.added === 1 && resMerge.updated === 1 && hasNew;
+          return assert(
+            ok,
+            "SMW_LocalDB 契约（smw_local_pool_v1）、整库备份 v2.0 导出及 BOM 兼容合并恢复（新增 " + resMerge.added + " / 刷新 " + resMerge.updated + "）全部通过。",
+            "数据池契约/备份异常：contract=" + contractOk + ", schema=" + backup.schemaVersion + ", merge=" + JSON.stringify(resMerge)
+          );
+        }
+      },
+      {
+        id: "T-36",
+        name: "M2 v3.0 精修视图结构、默认折叠映射条、双隐藏输入框与无失焦搜索框",
+        run: function () {
+          var prevId = global.SMW_Modules.getActiveId();
+          var m2El = document.getElementById("view-m2");
+          var m2Def = global.SMW_Modules.list().find(function (m) { return m.id === "m2"; });
+          if (m2Def && m2El) m2Def.onEnter(m2El);
+
+          var hasHero = Boolean(m2El && m2El.querySelector(".m2-hero"));
+          var hasPoolBar = Boolean(m2El && m2El.querySelector(".m2-pool-bar"));
+          var hasSummary = Boolean(m2El && m2El.querySelectorAll(".m2-mapping-summary .m2-group-pill").length === 4);
+          var f1 = m2El ? m2El.querySelector("#m2FileInput") : null;
+          var f2 = m2El ? m2El.querySelector("#m2BackupFileInput") : null;
+          var filesHidden = Boolean(f1 && f2 && global.getComputedStyle(f1).display === "none" && global.getComputedStyle(f2).display === "none");
+          var hasSearch = Boolean(m2El && m2El.querySelector("#m2WorksSearchInput"));
+          var searchInp = m2El ? m2El.querySelector("#m2WorksSearchInput") : null;
+          var keptRef = false;
+          if (searchInp) {
+            searchInp.value = "阿哲";
+            searchInp.dispatchEvent(new Event("input", { bubbles: true }));
+            keptRef = m2El.querySelector("#m2WorksSearchInput") === searchInp;
+            searchInp.value = "";
+            searchInp.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+
+          if (prevId && prevId !== "m2") global.SMW_Modules.switchTo(prevId);
+          var ok = hasHero && hasPoolBar && hasSummary && filesHidden && hasSearch && keptRef;
+          return assert(
+            ok,
+            "M2 含 v3.0 手账头卡、数据池状态条、默认折叠 4 分组映射条、双隐藏 file input 与无失焦局部刷新搜索框。",
+            "M2 结构异常：hero=" + hasHero + ", poolBar=" + hasPoolBar + ", summary=" + hasSummary + ", filesHidden=" + filesHidden + ", search=" + hasSearch + ", keptRef=" + keptRef
+          );
+        }
       }
     ];
 
-    var results = tests.map(function (t) {
-      var res;
-      try {
-        res = t.run();
-      } catch (err) {
-        res = { passed: false, detail: "断言执行抛出异常：" + (err && err.message ? err.message : String(err)) };
+    var prevSuppressed = false;
+    var results;
+    try {
+      if (Store && typeof Store.setPersistenceSuppressed === "function") {
+        Store.setPersistenceSuppressed(true);
+        prevSuppressed = true;
       }
-      return {
-        id: t.id,
-        name: t.name,
-        passed: res.passed,
-        detail: res.detail
-      };
-    });
+      results = tests.map(function (t) {
+        var res;
+        try {
+          res = t.run();
+        } catch (err) {
+          res = { passed: false, detail: "断言执行抛出异常：" + (err && err.message ? err.message : String(err)) };
+        }
+        return {
+          id: t.id,
+          name: t.name,
+          passed: res.passed,
+          detail: res.detail
+        };
+      });
+    } finally {
+      if (prevSuppressed && Store && typeof Store.setPersistenceSuppressed === "function") {
+        Store.setPersistenceSuppressed(false);
+      }
+    }
 
     var passedCount = results.filter(function (r) { return r.passed; }).length;
     return {

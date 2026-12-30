@@ -129,11 +129,20 @@
     hotspots: initialHotspots,
     lastHotspotImport: null,
     dirtyRows: [],
+    importBatches: [],
     importStats: {
       totalRows: (initialSamples.works || []).length,
       validCount: (initialSamples.works || []).length,
+      updatedCount: 0,
       duplicateCount: 0,
       dirtyCount: 0
+    },
+    poolMeta: {
+      mode: "demo", // demo | user
+      storageEngine: (global.SMW_LocalDB && global.SMW_LocalDB.isSupported()) ? "indexeddb" : "memory",
+      hydrated: false,
+      lastSyncAt: null,
+      lastError: null
     },
     dataSourceLabel: initialSamples.datasetLabel || "脱敏示例 · 36 条",
     snapshotTime: initialSamples.snapshotTime || "2026-12-29",
@@ -162,10 +171,107 @@
   };
 
   var listeners = [];
+  var persistenceSuppressed = false;
+  var userMutatedBeforeHydrate = false;
 
   function emit(reason) {
     listeners.slice().forEach(function (fn) {
       try { fn(state, reason); } catch (e) {}
+    });
+  }
+
+  function setPersistenceSuppressed(flag) {
+    persistenceSuppressed = Boolean(flag);
+  }
+
+  function buildPoolSnapshot() {
+    return {
+      works: state.works,
+      dirtyRows: state.dirtyRows,
+      importBatches: state.importBatches,
+      poolMeta: {
+        mode: state.poolMeta.mode,
+        dataSourceLabel: state.dataSourceLabel,
+        snapshotTime: state.snapshotTime,
+        importStats: state.importStats
+      }
+    };
+  }
+
+  function persistPoolToLocalDb() {
+    if (persistenceSuppressed) return Promise.resolve({ ok: false, skipped: true });
+    if (state.poolMeta.mode !== "user") return Promise.resolve({ ok: false, skipped: true });
+    var ldb = global.SMW_LocalDB;
+    if (!ldb || !ldb.isSupported()) {
+      state.poolMeta.storageEngine = "memory";
+      state.poolMeta.lastError = "当前浏览器不支持 IndexedDB，已降级为内存暂存";
+      emit("pool");
+      return Promise.resolve({ ok: false, error: state.poolMeta.lastError });
+    }
+    return ldb.savePool(buildPoolSnapshot()).then(function (res) {
+      if (res && res.ok) {
+        state.poolMeta.storageEngine = "indexeddb";
+        state.poolMeta.lastSyncAt = res.syncAt || formatNow();
+        state.poolMeta.lastError = null;
+      } else {
+        state.poolMeta.storageEngine = "memory";
+        state.poolMeta.lastError = (res && res.error) || "本地数据库写入失败";
+      }
+      emit("pool");
+      return res;
+    });
+  }
+
+  function hydrateFromLocalDb() {
+    var ldb = global.SMW_LocalDB;
+    if (!ldb || !ldb.isSupported()) {
+      state.poolMeta.storageEngine = "memory";
+      state.poolMeta.hydrated = true;
+      state.poolMeta.lastError = "当前环境不支持 IndexedDB";
+      emit("pool");
+      return Promise.resolve({ ok: false, hydrated: true, mode: "demo" });
+    }
+    return ldb.loadPool().then(function (res) {
+      state.poolMeta.hydrated = true;
+      if (!res || !res.ok) {
+        state.poolMeta.storageEngine = "memory";
+        state.poolMeta.lastError = (res && res.error) || "IndexedDB 读取失败";
+        emit("pool");
+        return { ok: false, hydrated: true, mode: state.poolMeta.mode };
+      }
+      state.poolMeta.storageEngine = "indexeddb";
+      state.poolMeta.lastError = null;
+
+      if (res.hasUserData && !userMutatedBeforeHydrate) {
+        state.works = Array.isArray(res.works) ? res.works : [];
+        state.dirtyRows = Array.isArray(res.dirtyRows) ? res.dirtyRows : [];
+        state.importBatches = Array.isArray(res.importBatches) ? res.importBatches : [];
+        var pm = res.poolMeta || {};
+        state.poolMeta.mode = "user";
+        state.poolMeta.lastSyncAt = pm.updatedAt || null;
+        if (pm.importStats) {
+          state.importStats = Object.assign(
+            { totalRows: state.works.length, validCount: state.works.length, updatedCount: 0, duplicateCount: 0, dirtyCount: state.dirtyRows.length },
+            pm.importStats,
+            { validCount: state.works.length, dirtyCount: state.dirtyRows.length }
+          );
+        } else {
+          state.importStats = {
+            totalRows: state.works.length + state.dirtyRows.length,
+            validCount: state.works.length,
+            updatedCount: 0,
+            duplicateCount: 0,
+            dirtyCount: state.dirtyRows.length
+          };
+        }
+        state.dataSourceLabel = pm.dataSourceLabel || ("本地数据池 · " + state.works.length + " 条");
+        state.snapshotTime = pm.snapshotTime || pm.updatedAt || state.snapshotTime;
+        emit("works");
+        return { ok: true, hydrated: true, mode: "user", count: state.works.length };
+      }
+
+      emit("pool");
+      return { ok: true, hydrated: true, mode: state.poolMeta.mode, count: state.works.length };
     });
   }
 
@@ -403,44 +509,90 @@
   }
 
   function commitImportedWorks(payload) {
-    // payload: { validRows, duplicateRows, dirtyRows, sourceLabel, replace }
+    // payload: { validRows, updatedRows, duplicateRows, dirtyRows, sourceLabel, fileName, engine, mode, replace }
     if (!payload) return;
     var valid = Array.isArray(payload.validRows) ? payload.validRows : [];
+    var updated = Array.isArray(payload.updatedRows) ? payload.updatedRows : [];
     var dups = Array.isArray(payload.duplicateRows) ? payload.duplicateRows : [];
     var dirty = Array.isArray(payload.dirtyRows) ? payload.dirtyRows : [];
+    var mode = payload.mode || (payload.replace ? "replace" : (updated.length ? "upsert" : "append"));
 
-    if (payload.replace) {
-      state.works = valid.slice();
+    if (payload.replace || mode === "replace") {
+      state.works = valid.map(function (w) {
+        var cp = clone(w);
+        delete cp._replaceKey;
+        return cp;
+      });
     } else {
-      var seen = {};
-      state.works.forEach(function (w) { seen[w.platform + "|" + w.workId] = true; });
+      var indexByPk = {};
+      state.works.forEach(function (w, i) {
+        indexByPk[w.platform + "|" + w.workId] = i;
+      });
+
+      updated.forEach(function (w) {
+        var cp = clone(w);
+        var targetKey = cp._replaceKey || (cp.platform + "|" + cp.workId);
+        delete cp._replaceKey;
+        if (indexByPk[targetKey] !== undefined) {
+          state.works[indexByPk[targetKey]] = cp;
+        } else {
+          indexByPk[cp.platform + "|" + cp.workId] = state.works.length;
+          state.works.push(cp);
+        }
+      });
+
       valid.forEach(function (w) {
-        var k = w.platform + "|" + w.workId;
-        if (!seen[k]) {
-          seen[k] = true;
-          state.works.push(w);
+        var cp = clone(w);
+        delete cp._replaceKey;
+        var k = cp.platform + "|" + cp.workId;
+        if (indexByPk[k] === undefined) {
+          indexByPk[k] = state.works.length;
+          state.works.push(cp);
         }
       });
     }
 
     state.dirtyRows = dirty.slice();
     state.importStats = {
-      totalRows: valid.length + dups.length + dirty.length,
+      totalRows: valid.length + updated.length + dups.length + dirty.length,
       validCount: valid.length,
+      updatedCount: updated.length,
       duplicateCount: dups.length,
       dirtyCount: dirty.length
     };
-    if (payload.sourceLabel) {
-      state.dataSourceLabel = payload.sourceLabel + " · " + state.works.length + " 条";
+
+    var batchLabel = payload.fileName || payload.sourceLabel || "本地文件";
+    state.importBatches.unshift({
+      id: "BAT-" + Date.now().toString(36).toUpperCase(),
+      time: formatNow(),
+      fileName: batchLabel,
+      mode: mode,
+      engine: payload.engine || "local-import",
+      totalRows: state.importStats.totalRows,
+      validCount: valid.length,
+      updatedCount: updated.length,
+      duplicateCount: dups.length,
+      dirtyCount: dirty.length
+    });
+    if (state.importBatches.length > 20) {
+      state.importBatches = state.importBatches.slice(0, 20);
     }
+
+    state.poolMeta.mode = "user";
+    userMutatedBeforeHydrate = true;
+    var baseLabel = payload.sourceLabel || ("本地数据池：" + batchLabel);
+    state.dataSourceLabel = baseLabel.replace(/\s*·\s*\d+\s*条$/, "") + " · " + state.works.length + " 条";
     state.snapshotTime = formatNow();
     emit("works");
+    persistPoolToLocalDb();
   }
 
   function resetToDemo(withDirty) {
     var smp = global.SMW_SAMPLES || { works: [], hotspots: [], demoDirtyRows: [] };
     state.works = clone(smp.works || []);
-    state.hotspots = clone(smp.hotspots || []);
+    state.hotspots = clone(smp.hotspots || []).map(function (h) {
+      return Object.assign({ origin: "demo" }, h);
+    });
     state.dataSourceLabel = smp.datasetLabel || "脱敏示例 · 36 条";
     state.snapshotTime = smp.snapshotTime || formatNow();
     if (withDirty && global.SMW_Importer) {
@@ -450,6 +602,7 @@
       state.importStats = {
         totalRows: state.works.length + res.dirtyRows.length,
         validCount: state.works.length,
+        updatedCount: 0,
         duplicateCount: res.duplicateRows.length,
         dirtyCount: res.dirtyRows.length
       };
@@ -458,11 +611,28 @@
       state.importStats = {
         totalRows: state.works.length,
         validCount: state.works.length,
+        updatedCount: 0,
         duplicateCount: 0,
         dirtyCount: 0
       };
     }
     emit("works");
+  }
+
+  function resetPoolToDemo(withDirty) {
+    state.importBatches = [];
+    state.poolMeta.mode = "demo";
+    state.poolMeta.lastSyncAt = null;
+    userMutatedBeforeHydrate = true;
+    resetToDemo(withDirty);
+    if (!persistenceSuppressed && global.SMW_LocalDB && global.SMW_LocalDB.isSupported()) {
+      return global.SMW_LocalDB.clearPool().then(function () {
+        emit("pool");
+        return { ok: true };
+      });
+    }
+    emit("pool");
+    return Promise.resolve({ ok: true });
   }
 
   function fixDirtyRow(rowId, patchedRow) {
@@ -476,14 +646,26 @@
         state.dirtyRows[idx].normalized = target;
         state.dirtyRows[idx].reasons = check;
         emit("dirty");
+        persistPoolToLocalDb();
         return { ok: false, reasons: check };
       }
     }
-    state.works.push(target);
+    var existIdx = state.works.findIndex(function (w) {
+      return w.platform === target.platform && w.workId === target.workId;
+    });
+    if (existIdx >= 0) {
+      state.works[existIdx] = target;
+    } else {
+      state.works.push(target);
+    }
     state.dirtyRows.splice(idx, 1);
     state.importStats.validCount = state.works.length;
     state.importStats.dirtyCount = state.dirtyRows.length;
+    if (state.poolMeta.mode === "user") {
+      state.dataSourceLabel = state.dataSourceLabel.replace(/\s*·\s*\d+\s*条$/, "") + " · " + state.works.length + " 条";
+    }
     emit("works");
+    persistPoolToLocalDb();
     return { ok: true, work: target };
   }
 
@@ -491,6 +673,149 @@
     state.dirtyRows = state.dirtyRows.filter(function (r) { return r._rowId !== rowId; });
     state.importStats.dirtyCount = state.dirtyRows.length;
     emit("dirty");
+    persistPoolToLocalDb();
+  }
+
+  function clearDirtyRows() {
+    var removed = state.dirtyRows.length;
+    state.dirtyRows = [];
+    state.importStats.dirtyCount = 0;
+    emit("dirty");
+    persistPoolToLocalDb();
+    return removed;
+  }
+
+  function exportDataPoolJson() {
+    return {
+      schemaVersion: "2.0",
+      exportedAt: formatNow(),
+      poolMode: state.poolMeta.mode,
+      dataSourceLabel: state.dataSourceLabel,
+      snapshotTime: state.snapshotTime,
+      works: clone(state.works || []),
+      dirtyRows: clone(state.dirtyRows || []),
+      importBatches: clone(state.importBatches || []),
+      attributions: clone(state.attributions || {}),
+      lockedAnchor: state.m5Draft.lockedAnchor ? clone(state.m5Draft.lockedAnchor) : null,
+      knowledgeBase: listKnowledgeCards()
+    };
+  }
+
+  function importDataPoolJson(rawTextOrObj, options) {
+    options = options || {};
+    var replace = Boolean(options.replace);
+    var parsed = null;
+    if (typeof rawTextOrObj === "string") {
+      var clean = rawTextOrObj.replace(/^\uFEFF/, "").trim();
+      if (!clean) return { ok: false, error: "备份文件内容为空" };
+      try {
+        parsed = JSON.parse(clean);
+      } catch (e) {
+        return { ok: false, error: "JSON 格式无效，请选择由「整库备份 JSON」导出的文件" };
+      }
+    } else {
+      parsed = rawTextOrObj;
+    }
+    if (!parsed || !Array.isArray(parsed.works)) {
+      return { ok: false, error: "备份 JSON 缺少有效的 works 数组字段" };
+    }
+
+    var added = 0;
+    var updated = 0;
+    if (replace) {
+      state.works = clone(parsed.works);
+      added = state.works.length;
+      state.dirtyRows = Array.isArray(parsed.dirtyRows) ? clone(parsed.dirtyRows) : [];
+      state.importBatches = Array.isArray(parsed.importBatches) ? clone(parsed.importBatches).slice(0, 20) : [];
+    } else {
+      var idxByPk = {};
+      state.works.forEach(function (w, i) { idxByPk[w.platform + "|" + w.workId] = i; });
+      parsed.works.forEach(function (w) {
+        if (!w || typeof w !== "object") return;
+        var cp = clone(w);
+        var k = cp.platform + "|" + cp.workId;
+        if (idxByPk[k] !== undefined) {
+          state.works[idxByPk[k]] = cp;
+          updated++;
+        } else {
+          idxByPk[k] = state.works.length;
+          state.works.push(cp);
+          added++;
+        }
+      });
+      if (Array.isArray(parsed.dirtyRows) && parsed.dirtyRows.length) {
+        var existingDirtyIds = {};
+        state.dirtyRows.forEach(function (r) { existingDirtyIds[r._rowId] = true; });
+        parsed.dirtyRows.forEach(function (r) {
+          if (r && r._rowId && !existingDirtyIds[r._rowId]) {
+            existingDirtyIds[r._rowId] = true;
+            state.dirtyRows.push(clone(r));
+          }
+        });
+      }
+      if (Array.isArray(parsed.importBatches) && parsed.importBatches.length) {
+        var existingBatIds = {};
+        state.importBatches.forEach(function (b) { existingBatIds[b.id] = true; });
+        parsed.importBatches.forEach(function (b) {
+          if (b && b.id && !existingBatIds[b.id]) {
+            existingBatIds[b.id] = true;
+            state.importBatches.push(clone(b));
+          }
+        });
+        state.importBatches = state.importBatches.slice(0, 20);
+      }
+    }
+
+    if (parsed.attributions && typeof parsed.attributions === "object") {
+      state.attributions = Object.assign({}, state.attributions, clone(parsed.attributions));
+      if (!persistenceSuppressed) {
+        try { localStorage.setItem(ATTR_KEY, JSON.stringify(state.attributions)); } catch (e) {}
+      }
+    }
+    if (parsed.lockedAnchor) {
+      state.m5Draft.lockedAnchor = clone(parsed.lockedAnchor);
+      if (!persistenceSuppressed) {
+        try { localStorage.setItem(LOCKED_ANCHOR_KEY, JSON.stringify(state.m5Draft.lockedAnchor)); } catch (e) {}
+      }
+    }
+    if (Array.isArray(parsed.knowledgeBase) && parsed.knowledgeBase.length) {
+      importKnowledgeJson({ cards: parsed.knowledgeBase });
+    }
+
+    state.poolMeta.mode = "user";
+    userMutatedBeforeHydrate = true;
+    state.snapshotTime = formatNow();
+    state.dataSourceLabel = "本地备份恢复 · " + state.works.length + " 条";
+    state.importStats = {
+      totalRows: parsed.works.length,
+      validCount: added,
+      updatedCount: updated,
+      duplicateCount: 0,
+      dirtyCount: state.dirtyRows.length
+    };
+    state.importBatches.unshift({
+      id: "BAT-RESTORE-" + Date.now().toString(36).toUpperCase(),
+      time: formatNow(),
+      fileName: replace ? "整库备份（覆盖恢复）" : "整库备份（合并恢复）",
+      mode: replace ? "restore-replace" : "restore-merge",
+      engine: "pool-json",
+      totalRows: parsed.works.length,
+      validCount: added,
+      updatedCount: updated,
+      duplicateCount: 0,
+      dirtyCount: state.dirtyRows.length
+    });
+    if (state.importBatches.length > 20) state.importBatches = state.importBatches.slice(0, 20);
+
+    emit("works");
+    persistPoolToLocalDb();
+    return {
+      ok: true,
+      added: added,
+      updated: updated,
+      dirtyCount: state.dirtyRows.length,
+      totalWorks: state.works.length
+    };
   }
 
   function getWorkTags(workId) {
@@ -844,9 +1169,15 @@
     getLastHotspotImport: getLastHotspotImport,
     exportHotspotsPayload: exportHotspotsPayload,
     commitImportedWorks: commitImportedWorks,
+    hydrateFromLocalDb: hydrateFromLocalDb,
+    setPersistenceSuppressed: setPersistenceSuppressed,
     resetToDemo: resetToDemo,
+    resetPoolToDemo: resetPoolToDemo,
     fixDirtyRow: fixDirtyRow,
     ignoreDirtyRow: ignoreDirtyRow,
+    clearDirtyRows: clearDirtyRows,
+    exportDataPoolJson: exportDataPoolJson,
+    importDataPoolJson: importDataPoolJson,
     getWorkTags: getWorkTags,
     setWorkTags: setWorkTags,
     sendHotspotToM5: sendHotspotToM5,

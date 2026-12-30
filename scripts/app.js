@@ -15,7 +15,7 @@
   var Adapter = global.SMW_ModelAdapter;
   var SelfTest = global.SMW_SelfTest;
 
-  var lastSelfTestSummary = "32/32 通过";
+  var lastSelfTestSummary = "36/36 通过";
 
   function esc(s) {
     return String(s === undefined || s === null ? "" : s)
@@ -100,6 +100,15 @@
     var st = Store.getState();
     var textEl = document.getElementById("dataSourceText");
     if (textEl) textEl.textContent = st.dataSourceLabel;
+    var chipEl = document.getElementById("dataSourceChip");
+    if (chipEl) {
+      var isUserPool = Boolean(st.poolMeta && st.poolMeta.mode === "user");
+      chipEl.classList.toggle("is-demo", !isUserPool);
+      chipEl.classList.toggle("is-local", isUserPool);
+      chipEl.title = isUserPool
+        ? "数据已持久化至浏览器 IndexedDB 本地数据池"
+        : "当前展示内置脱敏示例数据";
+    }
 
     var m2Badge = document.getElementById("badgeM2");
     if (m2Badge) {
@@ -400,10 +409,16 @@
 
     if (autoSelfTest) {
       runAndShowSelfTest(true);
+      if (typeof Store.hydrateFromLocalDb === "function") {
+        Store.hydrateFromLocalDb();
+      }
     } else {
       var rep = runAndShowSelfTest(false);
       if (rep && rep.failed > 0) {
         toast("自检发现 " + rep.failed + " 项未通过，请点击右上角盾牌查看", "warn");
+      }
+      if (typeof Store.hydrateFromLocalDb === "function") {
+        Store.hydrateFromLocalDb();
       }
     }
   }

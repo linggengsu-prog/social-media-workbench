@@ -54,6 +54,7 @@
   <script src="vendor/miniXlsx.js" defer></script>
   <script src="data/samples.js" defer></script>
   <script src="scripts/characters.js" defer></script>
+  <script src="scripts/localDb.js" defer></script>
   <script src="scripts/dataStore.js" defer></script>
   <script src="scripts/importer.js" defer></script>
   <script src="scripts/strategyEngine.js" defer></script>
@@ -172,7 +173,7 @@
         </div>
 
         <div class="topbar-right">
-          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-32）" aria-label="规则自检"></button>
+          <button type="button" id="btnTopSelfTest" class="btn btn-icon btn-ghost" title="运行自动化回归自检（T-01 ~ T-36）" aria-label="规则自检"></button>
           <button type="button" id="btnTopModelChip" class="btn btn-icon btn-ghost" title="AI 模型适配层配置（离线模板模式）" aria-label="AI 引擎配置"></button>
           <button type="button" id="btnTopImport" class="btn btn-primary btn-sm">+ 导入新数据</button>
           <span id="topSparkleSlot" class="hide-mobile"></span>
@@ -214,7 +215,7 @@
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="selfTestModalTitle">
       <div class="card-head">
         <div class="card-title-group">
-          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-32）</h2>
+          <h2 id="selfTestModalTitle" class="card-title">自动化回归自检清单（T-01 ~ T-36）</h2>
           <span id="selfTestSummaryChip" class="tag tag-mint">待运行</span>
         </div>
         <div class="toolbar-group">
